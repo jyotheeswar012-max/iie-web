@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { ArrowRight, CloudRain, Thermometer, Sprout, ChevronDown } from 'lucide-react';
 import OracleBadge from '@/components/OracleBadge';
 import { useOracle } from '@/hooks/useOracle';
 
@@ -454,6 +456,7 @@ export default function DashboardPage() {
   const [dark, setDark]               = useState(true);
   const [selected, setSelected]       = useState(DISTRICTS[0]);
   const [policyState, setPolicyState] = useState<PolicyState>('TRIGGERED');
+  const [advanced, setAdvanced] = useState(false);
 
   // Register service worker once
   useSW();
@@ -462,6 +465,9 @@ export default function DashboardPage() {
   const { source, cacheReason, loading } = useOracle(selected.district);
 
   const t = COPY[lang];
+  const riskLevel = selected.score >= 80 ? 'High' : selected.score >= 60 ? 'Elevated' : selected.score >= 40 ? 'Moderate' : 'Low';
+  const riskHindi = { High:'अधिक', Elevated:'बढ़ा हुआ', Moderate:'मध्यम', Low:'कम' }[riskLevel];
+  const eventHindi:Record<string,string> = { Drought:'सूखा', Heatwave:'हीटवेव', Flood:'बाढ़', Cyclone:'चक्रवात' };
 
   const theme = useMemo(() => ({
     bg:          dark ? '#091310'                : '#f8fafc',
@@ -495,25 +501,41 @@ export default function DashboardPage() {
 
       <div style={{ maxWidth: 1400, margin: '0 auto', padding: '24px 16px 40px' }}>
 
-        {/* ── Header ── */}
-        <div className="panel" style={{ padding: 24, marginBottom: 18, background: dark ? 'linear-gradient(135deg,#182b1e,#264132,#152b20)' : 'linear-gradient(135deg,#ffffff,#eef4ff)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: 12, color: '#F68B1F', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>YONO-Oracle IIE</div>
-              <h1 style={{ margin: 0, fontSize: 34, fontWeight: 900 }}>{t.title}</h1>
-              <p style={{ marginTop: 8, color: theme.sub, maxWidth: 760, fontSize: 14 }}>{t.subtitle}</p>
-              {/* ── Oracle Badge (live / cache / loading) ── */}
-              <div style={{ marginTop: 12 }}>
-                <OracleBadge source={source} cacheReason={cacheReason} loading={loading} />
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="chip-btn" onClick={() => setDark(v => !v)}>{dark ? `☾ ${t.dark}` : `☀ ${t.light}`}</button>
-              <button className="chip-btn" onClick={() => setLang(v => v === 'en' ? 'hi' : 'en')}>{lang === 'en' ? t.hindi : t.english}</button>
+        <section className="simple-risk-overview" style={{maxWidth:860,margin:'0 auto 22px'}}>
+          <div className="simple-demo-header">
+            <div><h1>{lang==='hi'?'फसल का जोखिम':'Farm risks'}</h1><p style={{color:theme.sub}}>{lang==='hi'?'नमूना ज़िले में फसल की स्थिति देखें।':'Choose a district to see its sample crop and weather risks.'}</p></div>
+            <div style={{display:'flex',gap:7,flexWrap:'wrap',justifyContent:'flex-end'}}>
+              <button className="chip-btn" onClick={()=>setDark(v=>!v)}>{dark?'☀ '+t.light:'☾ '+t.dark}</button>
+              <button className="chip-btn" onClick={()=>setLang(v=>v==='en'?'hi':'en')}>{lang==='en'?t.hindi:t.english}</button>
             </div>
           </div>
-        </div>
+          <div className="panel" style={{padding:'clamp(17px,3vw,28px)'}}>
+            <label htmlFor="risk-district" style={{fontWeight:750,fontSize:14,display:'block',marginBottom:8}}>{lang==='hi'?'ज़िला चुनें':'Select a district'}</label>
+            <select id="risk-district" className="district-selector" style={{width:'100%',minHeight:46,fontSize:15}} value={selected.district} onChange={e=>setSelected(DISTRICTS.find(d=>d.district===e.target.value)??DISTRICTS[0])}>
+              {DISTRICTS.map(d=><option key={d.district} value={d.district}>{d.district}, {d.state}</option>)}
+            </select>
+            <div className="simple-risk-result" aria-live="polite" style={{borderColor:theme.border}}>
+              <div><p style={{color:theme.sub,fontSize:13}}>{selected.district}, {selected.state}</p><h2 style={{fontSize:26,fontWeight:800,lineHeight:1.25,marginTop:5}}>{lang==='hi'?riskHindi+' जोखिम':riskLevel+' risk'}</h2><p style={{color:theme.sub,marginTop:4,fontSize:14}}>{lang==='hi'?eventHindi[selected.event]??selected.event:selected.event}</p></div>
+              <div className="simple-risk-score" style={{color:riskColor(selected.score)}}>{selected.score}<small>/100</small></div>
+              <div className="simple-risk-bar" style={{background:theme.border}}><div style={{width:selected.score+'%',background:riskColor(selected.score)}}/></div>
+            </div>
+            <div className="simple-risk-values">
+              {([{icon:CloudRain,label:lang==='hi'?'बारिश':'Rainfall',value:selected.rainfall+' mm'},{icon:Thermometer,label:lang==='hi'?'तापमान':'Temperature',value:selected.temp+'°C'},{icon:Sprout,label:lang==='hi'?'मिट्टी की नमी':'Soil moisture',value:selected.soil+'%'}]).map(({icon:Icon,label,value})=>
+                <div key={label} style={{borderColor:theme.border,background:theme.panelStrong}}><Icon size={20}/><span style={{color:theme.sub}}>{label}</span><strong>{value}</strong></div>)}
+            </div>
+            <p style={{color:theme.sub,fontSize:12,marginTop:16}}>{lang==='hi'?'ये केवल उदाहरण हैं, वास्तविक मौसम चेतावनी नहीं।':'Example data, not a live weather warning or actual insurance decision.'}</p>
+            <Link href="/demo" className="iie-btn primary" style={{marginTop:18}}>{lang==='hi'?'दावे का नमूना देखें':'Try a sample claim'} <ArrowRight size={17}/></Link>
+          </div>
+          <button type="button" className="simple-risk-advanced" style={{background:theme.panel,borderColor:theme.border,color:theme.text}} aria-expanded={advanced} aria-controls="advanced-operations" onClick={()=>setAdvanced(v=>!v)}>
+            {advanced?(lang==='hi'?'तकनीकी विवरण छिपाएँ':'Hide technical dashboard'):(lang==='hi'?'तकनीकी विवरण देखें':'View technical dashboard')}<ChevronDown size={18} style={{transform:advanced?'rotate(180deg)':'none'}}/>
+          </button>
+        </section>
 
+        {advanced&&<div id="advanced-operations">
+          <div className="panel" style={{padding:20,marginBottom:18}}>
+            <h2 style={{fontSize:21,fontWeight:800,marginBottom:6}}>{t.title}</h2><p style={{fontSize:13,color:theme.sub}}>{t.subtitle}</p>
+            <div style={{marginTop:12}}><OracleBadge source={source} cacheReason={cacheReason} loading={loading} /></div>
+          </div>
         {/* Hero Metrics */}
         <HeroMetrics dark={dark} border={theme.border} panelStrong={theme.panelStrong} sub={theme.sub} text={theme.text} />
 
@@ -536,7 +558,7 @@ export default function DashboardPage() {
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{t.riskMap}</h2>
                 <div style={{ marginTop: 4, fontSize: 12, color: theme.sub }}>Click a district → Reasoning Engine + What-If Simulator update ↓</div>
               </div>
-              <select className="district-selector" aria-label="Select district" value={selected.district} onChange={e=>setSelected(DISTRICTS.find(d=>d.district===e.target.value)??DISTRICTS[0])}>
+              <select className="district-selector" aria-label="Select district for detailed map" value={selected.district} onChange={e=>setSelected(DISTRICTS.find(d=>d.district===e.target.value)??DISTRICTS[0])}>
                 {DISTRICTS.map(d=><option key={d.district} value={d.district}>{d.district} · risk {d.score}/100</option>)}
               </select>
             </div>
@@ -683,6 +705,7 @@ export default function DashboardPage() {
         <Roadmap      dark={dark} border={theme.border} panelStrong={theme.panelStrong} sub={theme.sub} text={theme.text} />
         <EdgeCases    dark={dark} border={theme.border} panelStrong={theme.panelStrong} sub={theme.sub} text={theme.text} />
         <SecurityAudit dark={dark} border={theme.border} panelStrong={theme.panelStrong} sub={theme.sub} text={theme.text} />
+        </div>}
       </div>
     </div>
   );

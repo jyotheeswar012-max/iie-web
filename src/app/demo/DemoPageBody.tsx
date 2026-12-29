@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import OfflineBoot from './OfflineBoot';
-import { CloudSun, ScanSearch, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { CloudSun, ScanSearch, ShieldCheck, CheckCircle2, ArrowRight, ChevronDown, CircleCheck, Clock3, XCircle } from 'lucide-react';
 import {
   CROPS, PLANS, EVENTS, DISTRICTS, EV_COL, EV_ICO, ORC_ICO, STATE_COL,
   DIST_DEFAULTS, SRC_COL, SRC_LABEL, HI, PAGE_CSS,
@@ -20,6 +20,7 @@ export default function DemoPage(){
   const [error,setError]           = useState('');
   const [elapsed,setElapsed]       = useState(0);
   const [hindi,setHindi]           = useState(false);
+  const [advanced,setAdvanced]     = useState(false);
   const [showModal,setShowModal]   = useState(false);
   const [forceState,setForceState] = useState<ForceState>('');
   const timerRef = useRef<ReturnType<typeof setInterval>|null>(null);
@@ -55,12 +56,12 @@ export default function DemoPage(){
       if(!v?.agent_quorum) throw new Error('Oracle verify response missing agent_quorum');
       setVerify(v);setStep('execute');
       const x=await post('/api/contract/execute',{policy_id:p.policy_id,farmer_name:'Ramesh Kumar',payout_amount:v.payout_amount,quorum_confidence:v.agent_quorum.weighted_confidence,...(forceState?{force_state:forceState}:{})});setExecute(x);setStep('audit');
-      if((x.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);
+      if(advanced&&(x.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);
       ping();
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[forceState,ping]);
+  },[forceState,ping,advanced]);
 
   const doEnroll=async()=>{
     setLoading(true);setError('');startTimer();
@@ -147,13 +148,55 @@ export default function DemoPage(){
   const fsmCurrent:CState|undefined=execute?.current_state??(execute?.success?'EXECUTED':verify?.contract_state??undefined);
   const btnPrimary=(loading:boolean):React.CSSProperties=>({background:loading?'#1e293b':'linear-gradient(135deg,#065f46,#047857)',color:loading?'#475569':'#d1fae5',border:'none',borderRadius:10,padding:'11px 26px',fontSize:13,fontWeight:700,display:'flex',alignItems:'center',gap:8,boxShadow:loading?'none':'0 4px 16px #065f4666'});
 
+  const quickState=execute?.current_state??(execute?.success?'EXECUTED':undefined);
+  const quickApproved=quickState==='EXECUTED';
+  const review=quickState==='FRAUD_REVIEW';
+  const quickTitle=quickApproved?(hindi?'दावा स्वीकृत':'Claim approved'):review?(hindi?'दावे की जाँच जारी है':'Claim needs review'):(hindi?'दावा स्वीकृत नहीं हुआ':'Claim not approved');
+  const outcomeText=quickApproved?(hindi?'नमूना भुगतान सफल रहा। असली पैसा नहीं भेजा गया।':'The sample claim qualifies for a simulated payment. No real money was sent.'):review?(hindi?'अधिक जाँच की जरूरत है। कोई भुगतान नहीं हुआ।':'More checks are needed before this claim can be paid.'):(hindi?'दावे की शर्तें पूरी नहीं हुईं। कोई भुगतान नहीं हुआ।':'This sample claim did not meet the rules, so no payment was issued.');
+
   return(
-    <div style={{minHeight:'100vh',background:'#091310',fontFamily:"'Inter',system-ui,sans-serif",color:'#e2e8f0'}}>
+    <div style={{minHeight:'100vh' ,background:'#091310',fontFamily:"'Inter',system-ui,sans-serif",color:'#e2e8f0'}}>
       <style>{PAGE_CSS}</style>
       <Suspense fallback={null}><OfflineBoot onOffline={doRamesh} onPath={setForceState} /></Suspense>
-      {showModal&&execute&&<ClaimModal exec={execute} onClose={()=>setShowModal(false)} hindi={hindi} />}
+      {advanced&&showModal&&execute&&<ClaimModal exec={execute} onClose={()=>setShowModal(false)} hindi={hindi} />}
 
+      {!advanced ? <div className="simple-demo">
+        <div className="simple-demo-header">
+          <div><h1>{hindi?'बीमा का नमूना देखें':'Try a claim'}</h1><p>{hindi?'देखें कि फसल बीमा कैसे काम करता है।':'See what happens when a farmer faces crop loss.'}</p></div>
+          <button type="button" className="simple-outline" onClick={()=>setHindi(v=>!v)}>{hindi?'English':'हिंदी'}</button>
+        </div>
+
+        <section className="simple-demo-panel">
+          {!execute ? <>
+            <div className="simple-demo-farmer"><span className="iie-feature-icon"><CloudSun size={25}/></span><div><h2>{hindi?'रमेश की गेहूँ की फसल':'Ramesh’s wheat farm'}</h2><p>{hindi?'बाड़मेर, राजस्थान · नमूना खेत':'Barmer, Rajasthan · Sample farmer'}</p></div></div>
+            <p className="simple-demo-intro">{hindi?'कम बारिश से फसल को नुकसान का खतरा है। देखें कि बीमा कैसे मदद करता है।':'Low rainfall puts his crop at risk. Try the claim to see how the system responds.'}</p>
+            <label className="simple-demo-label" htmlFor="simple-claim-path">{hindi?'नमूना स्थिति':'Choose an example'}</label>
+            <select id="simple-claim-path" className="simple-demo-select" value={forceState} disabled={loading} onChange={e=>setForceState(e.target.value as ForceState)}>
+              <option value="">{hindi?'सफल दावा':'Drought — approved claim'}</option>
+              <option value="FRAUD_REVIEW">{hindi?'जाँच की जरूरत':'Claim that needs more checks'}</option>
+              <option value="REJECTED">{hindi?'अस्वीकृत दावा':'Claim that does not qualify'}</option>
+            </select>
+            <button type="button" className="iie-btn primary simple-run-btn" onClick={doRamesh} disabled={loading}>{loading?<><Spin/>{hindi?'जाँच हो रही है…':'Checking claim…'}</>:<>{hindi?'दावा चलाएँ':'Run sample claim'}<ArrowRight size={18}/></>}</button>
+          </> : <div className="simple-demo-result" role="status" data-outcome={quickApproved?'approved':review?'review':'rejected'}>
+            <div className="simple-result-icon">{quickApproved?<CircleCheck size={29}/>:review?<Clock3 size={29}/>:<XCircle size={29}/>}</div>
+            <h2>{quickTitle}</h2>
+            <div className="simple-result-amount">₹{(quickApproved?execute.payout_inr:0).toLocaleString('en-IN')}</div>
+            <p>{hindi?'नमूना भुगतान':'Simulated payout'}</p>
+            <p className="simple-result-message">{outcomeText}</p>
+            <div className="simple-result-actions"><button type="button" className="iie-btn primary" onClick={reset} disabled={loading}>{hindi?'फिर से देखें':'Try another example'}</button>
+            <button type="button" className="simple-outline" onClick={()=>{setStep('audit');setAdvanced(true);}} disabled={loading}>{hindi?'विस्तृत परिणाम':'View detailed results'} <ArrowRight size={15}/></button></div>
+          </div>}
+          {error&&<div role="alert" className="simple-demo-error">{hindi?'दावा पूरा नहीं हुआ। फिर कोशिश करें।':'The claim could not be completed. Please try again.'}</div>}
+          <div className="simple-claim-progress" aria-label={hindi?'दावे की प्रगति':'Claim progress'} aria-live="polite">
+            {([{title:hindi?'बीमा पंजीकरण':'Farm registered',complete:!!policy},{title:hindi?'फसल की जाँच':'Crop checked',complete:!!verify},{title:hindi?'दावे का निर्णय':'Claim decision',complete:!!execute}]).map((item,i)=>
+              <div key={i} className={item.complete?'complete':''}><span>{item.complete?<CheckCircle2 size={19}/>:i+1}</span><strong>{item.title}</strong></div>)}
+          </div>
+          <p className="simple-demo-disclaimer"><ShieldCheck size={15}/>{hindi?'केवल नमूना। कोई वास्तविक बीमा या भुगतान नहीं।':'Fictional data. No actual insurance or payment.'}</p>
+        </section>
+        <button type="button" className="simple-advanced-link" disabled={loading} onClick={()=>{setAdvanced(true);}}>{hindi?'तकनीकी विवरण':'Advanced demo & technical details'} <ChevronDown size={15}/></button>
+      </div> : <>
       <div className="iie-demo-heading">
+        <button className="simple-outline" type="button" disabled={loading} onClick={()=>{setShowModal(false);setAdvanced(false);}}>← {hindi?'सरल डेमो':'Back to simple demo'}</button>
         <div><h1>{hindi?'बीमा दावा सिम्युलेटर':'Claim simulator'}</h1><p>{hindi?'केवल नमूना डेटा · कोई वास्तविक भुगतान नहीं':'Explore the insurance engine with fictional data. No actual claim or bank transfer.'}</p></div>
         <div className="iie-progress-pill"><CheckCircle2 size={16}/>{finished} of 5 stages completed</div>
       </div>
@@ -481,6 +524,7 @@ export default function DemoPage(){
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }
