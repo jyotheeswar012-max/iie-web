@@ -1,7 +1,21 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    // Retire the old sample dashboards and banking screens; keep source history.
+    const routes = {
+      agents:'/demo', agentic:'/demo', risk:'/dashboard', ml:'/sources',
+      multimodal:'/sources', 'fraud-guard':'/sources', enroll:'/demo',
+      payouts:'/flow', blockchain:'/flow', yono:'/demo', judge:'/sources',
+      architecture:'/sources', 'sbi-apis':'/sources', 'india-stack':'/sources',
+      regulatory:'/sources', readiness:'/sources', scalability:'/sources',
+      impact:'/sources', business:'/sources', 'sbi-pl':'/sources', sustainability:'/sources',
+      pitch:'/', deck:'/', story:'/', team:'/sources',
+    };
+    return Object.entries(routes).map(([source,destination]) => ({source:'/'+source,destination,permanent:false}));
+  },
   async headers() {
     return [
+      {source:'/api/:path*',headers:[{key:'X-AgroShield-Mode',value:'research-prototype-no-real-settlement'}]},
       {
         source: '/api/:path*',
         headers: [

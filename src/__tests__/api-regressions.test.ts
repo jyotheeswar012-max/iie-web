@@ -97,3 +97,27 @@ it('sample ledger hash is real SHA-256, and prediction has finite outputs', asyn
   assert.ok(Number.isFinite(model.risk_score));
   assert.equal(Object.keys(model.contributions).length,6);
 });
+
+it('requests Sentinel-2 bands separately, applies STAC calibration and exposes actual dates',async()=>{
+  const now=new Date('2026-12-29T09:00:00Z');
+  const fetcher:typeof fetch=async(input)=>{
+    const u=new URL(String(input));
+    if(u.pathname==='/api/stac/v1/search')return Response.json({features:[{id:'fixture-scene',properties:{datetime:'2026-12-28T05:00:00Z'},assets:{B04:{'raster:bands':[{scale:0.0001,offset:-0.1,nodata:0}]},B08:{'raster:bands':[{scale:0.0001,offset:-0.1,nodata:0}]},SCL:{}}}]});
+    if(u.pathname.includes('/item/point/')){
+      assert.deepEqual(u.searchParams.getAll('assets'),['B04','B08','SCL']);
+      return Response.json({values:[1900,2392,5],band_names:['B04_b1','B08_b1','SCL_b1']});
+    }
+    throw new Error('Offline fixture');
+  };
+  const s=await fetchLiveSnapshot('Warangal',fetcher,now);
+  assert.equal(s.readings.ndvi.source,'live');assert.equal(s.readings.ndvi.value,0.215);
+  assert.equal(s.readings.ndvi.observedAt,'2026-12-28T05:00:00Z');
+});
+
+it('creates a receipt with genuine SHA-256 that detects edited evidence',async()=>{
+  const {createAssessmentReceipt}=await import('../lib/assessmentReceipt');
+  const receipt=createAssessmentReceipt({district:'Warangal',decision:'hold'},'2026-12-29T09:00:00Z');
+  assert.equal(receipt.sha256,createHash('sha256').update(JSON.stringify(receipt.payload)).digest('hex'));
+  receipt.payload.evidence.decision='changed';
+  assert.notEqual(receipt.sha256,createHash('sha256').update(JSON.stringify(receipt.payload)).digest('hex'));
+});

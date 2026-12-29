@@ -1,8 +1,2 @@
 import Link from 'next/link';
-
-export function ExperienceFooter() {
-  return <footer className="iie-footer"><div className="iie-footer-inner simple-footer">
-    <div><strong>AgroShield</strong><p>A student project exploring faster crop insurance. All claims and payments are simulated.</p></div>
-    <div className="iie-footer-links"><Link href="/team">About the team</Link><Link href="/judge">Project walkthrough</Link></div>
-  </div></footer>;
-}
+export function ExperienceFooter(){return <footer className="iie-footer"><div className="iie-footer-inner simple-footer"><div><strong>AgroShield.</strong><p>Invisible Insurance Engine · An academic crop insurance research project. No actual policy, identity verification or banking transactions.</p></div><div className="iie-footer-links"><Link href="/sources">Data & methodology</Link><Link href="/flow">Verify receipt</Link><a href="https://github.com/jyotheeswar012-max/iie-web" target="_blank" rel="noreferrer">Source code</a></div></div></footer>;}

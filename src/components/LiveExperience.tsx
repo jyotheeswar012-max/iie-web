@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, CloudRain, ThermometerSun, Droplets, Sprout, Wind, MapPin, RefreshCw, ShieldCheck, AlertTriangle, ExternalLink, Check, X, Clock, Download, FileCheck2, Layers, ChevronDown, Info } from 'lucide-react';
+import { LIVE_DISTRICTS, PERILS, type Snapshot, type Reading, type Peril, type evaluateLiveQuorum } from '@/lib/liveOracles';
+
+const SIGNALS = [
+  { key:'rainfall_mm', name:'Rainfall', Icon:CloudRain, description:'Total rainfall in seven completed days' },
+  { key:'temp_c', name:'Temperature', Icon:ThermometerSun, description:'Highest temperature in seven days' },
+  { key:'soil_moisture', name:'Soil moisture', Icon:Droplets, description:'Modelled near-surface soil moisture' },
+  { key:'ndvi', name:'Crop greenness', Icon:Sprout, description:'Satellite NDVI (−1 to 1)' },
+] as const;
+const PERIL_NAMES:Record<Peril,string>={drought:'Drought',flood:'Flood',heatwave:'Heatwave',cyclone:'Cyclone'};
+const PERIL_ICONS={drought:Sprout,flood:CloudRain,heatwave:ThermometerSun,cyclone:Wind};
+const VOTE_KEYS=['rainfall_analyst','heatwave_analyst','soil_moisture_analyst','ndvi_analyst'];
+type Receipt={payload:{schema:string;assessmentId:string;createdAt:string;mode:string;evidence:unknown};sha256:string};
+type Result=ReturnType<typeof evaluateLiveQuorum>&{snapshot:Snapshot;receipt:Receipt;event_type:Peril};
+const formatDate=(s:string|null)=>s ? new Date(s.length===10?s+'T00:00:00Z':s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : 'No accepted reading';
+const formatTime=(s:string)=>new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+const fmt=(r:Reading)=>r.value===null?'—':r.value.toLocaleString('en-IN',{maximumFractionDigits:3});
+const groups=Object.entries(LIVE_DISTRICTS).reduce<Record<string,string[]>>((a,[name,x])=>{(a[x.state]??=[]).push(name);return a;},{});
+
+function SourceLink({reading}:{reading:Reading}){
+  return <a className="ag-link" href={reading.url} target="_blank" rel="noreferrer">Source <ExternalLink size={12}/></a>;
+}
+function SignalCard({reading,signal,vote}:{reading:Reading;signal:typeof SIGNALS[number];vote?:{yes:boolean;rule:string}}){
+  const Icon=signal.Icon;
+  return <article className="ag-signal">
+    <div className="ag-signal-head"><span className={'ag-signal-icon '+signal.key}><Icon size={23}/></span><span className={'ag-status '+(reading.source==='live'?'good':'warn')}><i/>{reading.source==='live'?'Available':'Unavailable'}</span></div>
+    <h3>{signal.name}</h3><p>{signal.description}</p>
+    <div className="ag-reading"><strong>{fmt(reading)}</strong><span>{reading.unit}</span></div>
+    <div className="ag-source"><span>{reading.provider}</span><small>{formatDate(reading.observedAt)}</small></div>
+    {vote&&<div className={'ag-vote '+(reading.value===null?'hold':vote.yes?'yes':'no')}>{reading.value===null?<Clock size={16}/>:vote.yes?<Check size={16}/>:<X size={16}/>}<span><b>{reading.value===null?'Missing input':vote.yes?'Rule matched':'Rule not matched'}</b><small>{vote.rule}</small></span></div>}
+    <details className="ag-details"><summary>Reading details <ChevronDown size={15}/></summary><p>{reading.note}</p><SourceLink reading={reading}/></details>
+  </article>;
+}
+function DailyChart({snapshot}:{snapshot:Snapshot}){
+  const rows=snapshot.daily??[];
+  const max=Math.max(1,...rows.map(r=>r.rain??0));
+  return <section className="ag-panel ag-chart"><div className="ag-section-title"><div><h2>Past 7 days</h2><p>Daily model estimates · Open-Meteo</p></div><CloudRain size={22}/></div>
+    {!rows.length?<div className="ag-empty-small">Daily readings are currently unavailable.</div>:<div className="ag-chart-area">
+      {rows.map(row=><div key={row.date} className="ag-chart-col"><span className="ag-chart-value">{row.rain===null?'—':row.rain+' mm'}</span><div className="ag-chart-track" aria-hidden="true"><div className={row.rain===null?'missing':''} style={{height:row.rain===null?'0%':Math.max(2,row.rain/max*100)+'%'}}/></div><strong>{row.date.slice(8)}/{row.date.slice(5,7)}</strong><small>{row.temperature===null?'—':row.temperature+'°C'}</small></div>)}
+    </div>}
+    <p className="ag-footnote">Missing days stay blank. Zero means the provider reported zero rainfall.</p>
+  </section>;
+}
+function Evidence({snapshot}:{snapshot:Snapshot}){
+  const rain=snapshot.corroboration;
+  return <section className="ag-panel"><div className="ag-section-title"><div><h2>Independent source checks</h2><p>See the original data and its measurement period.</p></div><Layers size={22}/></div>
+    <div className="ag-evidence-list">
+      {[...(rain?[{name:'NASA rainfall comparison',r:rain.nasaRain},{name:'Weather model rainfall',r:rain.modelRain}]:[]),...(snapshot.satelliteAlternatives??[]).map(r=>({name:r.provider.includes('Sentinel')?'Sentinel-2 imagery':'MODIS vegetation composite',r}))].map(({name,r})=><div className="ag-evidence-row" key={name}><div><strong>{name}</strong><p>{r.source==='live'?formatDate(r.observedAt):r.note}</p></div><div className="ag-evidence-value"><b>{r.source==='live'?fmt(r)+' '+r.unit:'Unavailable'}</b><SourceLink reading={r}/></div></div>)}
+    </div><p className="ag-footnote">Different providers can use different sampling periods and resolutions. They are not interchangeable farm measurements.</p>
+  </section>;
+}
+function saveReceipt(receipt:Receipt){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='agroshield-'+receipt.payload.assessmentId+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function Assessment({result}:{result:Result}){
+  const q=result.agent_quorum, ready=q.quorum_met, review=result.contract_state==='FRAUD_REVIEW';
+  return <section className={'ag-result '+(ready?'passed':review?'review':'not-met')} aria-live="polite">
+    <div className="ag-result-main"><span className="ag-result-icon">{ready?<ShieldCheck size={30}/>:review?<AlertTriangle size={30}/>:<Info size={30}/>}</span><div><span className="ag-overline">Screening result · {PERIL_NAMES[result.event_type]}</span><h2>{ready?'Prototype rules met':review?'More evidence needed':'Rules not met'}</h2><p>{result.reason} This is not an insurance approval or rejection.</p></div></div>
+    <div className="ag-quorum"><div className="ag-quorum-top"><strong>{q.yes_count} of 4 rules matched</strong><span>{q.available_count}/4 inputs available</span></div><div className="ag-vote-track">{VOTE_KEYS.map(key=>{const v=q.agents[key];return <span key={key} className={v?.decision.startsWith('YES')?'matched':v?.decision==='UNAVAILABLE'?'waiting':'unmatched'}/>})}</div><p>At least 3 matching votes, all 4 readings, and the primary weather trigger are required. Cyclones stay in review.</p></div>
+    <div className="ag-receipt-line"><div><FileCheck2 size={19}/><span><strong>Evidence receipt</strong><small>SHA-256 · {result.receipt.sha256.slice(0,12)}… · No payment initiated</small></span></div><button className="ag-button secondary" onClick={()=>saveReceipt(result.receipt)}><Download size={16}/> Download JSON</button></div>
+  </section>;
+}
+export function LiveExperience({claim=false}:{claim?:boolean}){
+  const [district,setDistrict]=useState('Warangal');
+  const [peril,setPeril]=useState<Peril>('drought');
+  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
+  const [result,setResult]=useState<Result|null>(null);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState('');
+  const [elapsed,setElapsed]=useState(0);
+  const active=useRef<AbortController|null>(null);
+  const output=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(loading){const t=setInterval(()=>setElapsed(v=>v+1),1000);return()=>clearInterval(t);}},[loading]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search).get('district');if(q&&Object.hasOwn(LIVE_DISTRICTS,q))setDistrict(q);return()=>active.current?.abort();},[]);
+  function reset(){active.current?.abort();setLoading(false);setSnapshot(null);setResult(null);setError('');}
+  async function run(e:React.FormEvent){
+    e.preventDefault();reset();const controller=new AbortController();active.current=controller;setElapsed(0);setLoading(true);
+    const timeout=setTimeout(()=>controller.abort(),35000);
+    try{
+      const r=await fetch(claim?'/api/oracle/verify':'/api/oracle/live?district='+encodeURIComponent(district),claim?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({district,event_type:peril}),signal:controller.signal}:{signal:controller.signal,cache:'no-store'});
+      const v=await r.json();if(!r.ok)throw new Error(v.error||'Could not fetch evidence.');
+      if(active.current!==controller)return;
+      if(claim){setResult(v as Result);setSnapshot(v.snapshot);}else setSnapshot(v as Snapshot);
+      requestAnimationFrame(()=>output.current?.scrollIntoView({behavior:'smooth',block:'start'}));
+    }catch(e){if(active.current===controller)setError(e instanceof Error&&e.name==='AbortError'?'The sources took too long to respond. Please try again.':'Unable to load live evidence. Please try again.');}
+    finally{clearTimeout(timeout);if(active.current===controller)setLoading(false);}
+  }
+  const available=snapshot?Object.values(snapshot.readings).filter(r=>r.source==='live').length:0;
+  return <div className="ag-page">
+    <div className="ag-page-heading"><div className="ag-overline"><span className="iie-status-dot online"/> {claim?'Live-data screening':'Live farm intelligence'}</div><h1>{claim?'Check a crop claim.':'Know your farm conditions.'}</h1><p>{claim?'Choose a district and the weather event. AgroShield checks real environmental evidence against transparent research rules.':'Understand recent rainfall, temperature, soil moisture and satellite vegetation for a selected district.'}</p></div>
+    <form className="ag-panel ag-form" onSubmit={run}>
+      <div className="ag-form-title"><MapPin size={23}/><div><h2>Choose your location</h2><p>District reference point, not a registered farm boundary.</p></div></div>
+      <label className="ag-field"><span>District</span><select value={district} onChange={e=>{reset();setDistrict(e.target.value);}} disabled={loading}>{Object.entries(groups).map(([state,names])=><optgroup key={state} label={state}>{names.map(name=><option key={name} value={name}>{name}, {state}</option>)}</optgroup>)}</select></label>
+      {claim&&<fieldset className="ag-event-field"><legend>What happened?</legend><div className="ag-events">{PERILS.map(event=>{const Icon=PERIL_ICONS[event];return <label key={event} className={'ag-event '+(event===peril?'selected':'')}><input type="radio" name="peril" value={event} checked={event===peril} disabled={loading} onChange={()=>{reset();setPeril(event);}}/><Icon size={24}/><strong>{PERIL_NAMES[event]}</strong></label>})}</div></fieldset>}
+      <div className="ag-form-action"><span><ShieldCheck size={15}/> No identity or bank information required.</span><button className="ag-button" type="submit" disabled={loading}>{loading?<RefreshCw className="ag-spin" size={18}/>:snapshot?<RefreshCw size={18}/>:<ArrowRight size={18}/>} {loading?'Checking sources…':snapshot?'Refresh readings':claim?'Check claim':'Get farm conditions'}</button></div>
+    </form>
+    {loading&&<div className="ag-loading" role="status"><div className="ag-spinner"/><div><strong>Contacting weather and satellite services</strong><p>Checking dates, valid readings and image quality. {elapsed}s elapsed.</p></div></div>}
+    {error&&<div className="ag-error" role="alert"><AlertTriangle size={22}/><div><strong>Could not complete the check</strong><p>{error} No decision has been made.</p></div></div>}
+    <div ref={output} className="ag-output">
+      {snapshot&&<>
+        <div className="ag-snapshot-head"><div><h2>{snapshot.district}, {snapshot.state}</h2><p><MapPin size={13}/> {snapshot.coordinates.lat.toFixed(2)}° N, {snapshot.coordinates.lon.toFixed(2)}° E · Checked {formatTime(snapshot.fetchedAt)} IST</p></div><span className={'ag-status '+(available===4?'good':'warn')}><i/>{available} of 4 readings available</span></div>
+        {result&&<Assessment result={result}/>}
+        <div className="ag-signals">{SIGNALS.map((signal,i)=>{const agent=result?.agent_quorum.agents[VOTE_KEYS[i]];return <SignalCard key={signal.key} signal={signal} reading={snapshot.readings[signal.key]} vote={agent?{yes:agent.decision.startsWith('YES'),rule:agent.deliberation[1]?.replace('Prototype rule: ','')??''}:undefined}/>})}</div>
+        <div className="ag-two-col"><DailyChart snapshot={snapshot}/><Evidence snapshot={snapshot}/></div>
+        {!claim&&<div className="ag-end"><div><h2>Want to check a claim?</h2><p>Apply the prototype rules to a new live snapshot.</p></div><Link className="ag-button" href={'/demo?district='+encodeURIComponent(snapshot.district)}>Check a claim <ArrowRight size={16}/></Link></div>}
+        {claim&&<div className="ag-end"><div><h2>Verify the receipt yourself.</h2><p>Check whether the saved evidence has been changed.</p></div><Link className="ag-button secondary" href="/flow">Verify receipt <ArrowRight size={16}/></Link></div>}
+      </>}
+      {!snapshot&&!loading&&!error&&<div className="ag-start-info"><div><CloudRain size={22}/><strong>Recent weather</strong><p>Seven completed days, never future data.</p></div><div><Sprout size={22}/><strong>Satellite checks</strong><p>Vegetation readings filtered for quality.</p></div><div><ShieldCheck size={22}/><strong>Transparent result</strong><p>Missing data stays missing. No fabricated votes.</p></div></div>}
+    </div>
+    <p className="ag-disclaimer"><Info size={16}/> Research prototype. This tool provides district-level screening, not official advice, crop-loss assessment or insurance coverage. <Link href="/sources">How the data works</Link></p>
+  </div>;
+}

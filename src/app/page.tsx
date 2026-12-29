@@ -1,47 +1,14 @@
 import Link from 'next/link';
-import { ArrowRight, Play, ShieldCheck, CloudSun, Wallet, Sprout } from 'lucide-react';
-
-const STEPS = [
-  { icon: Sprout, title: 'Get insured', text: 'A farmer registers their crop and farm.' },
-  { icon: CloudSun, title: 'Check for crop damage', text: 'The system checks weather and crop conditions.' },
-  { icon: Wallet, title: 'Receive a payout', text: 'If the claim meets the rules, payment can be triggered automatically.' },
-];
-
-export default function HomePage() {
-  return (
-    <div className="iie-home simple-home">
-      <section className="iie-hero simple-hero">
-        <div className="iie-hero-photo" role="img" aria-label="Illustration of an Indian farmer in a wheat field"/>
-        <div className="iie-hero-copy">
-          <h1>Crop insurance,<br/><em>made simple.</em></h1>
-          <p>AgroShield helps farmers get financial support when bad weather damages their crops, without a long claims process.</p>
-          <div className="iie-hero-actions">
-            <Link href="/demo" className="iie-btn primary"><Play size={18} fill="currentColor"/> Try a demo <ArrowRight size={18}/></Link>
-            <a href="#how-it-works" className="iie-btn secondary">How it works</a>
-          </div>
-          <p className="iie-hero-note"><ShieldCheck size={16}/> Demo only. No real insurance or payments.</p>
-        </div>
-        <div className="iie-hero-receipt">
-          <div className="iie-receipt-top">Live source checks</div>
-          <div className="iie-receipt-amount">4 signals</div>
-          <div className="iie-receipt-info">Weather and satellite data</div>
-        </div>
-      </section>
-
-      <section className="iie-section simple-how" id="how-it-works">
-        <div className="iie-section-head"><div><h2>How it works</h2><p>Three simple steps, without the paperwork.</p></div></div>
-        <div className="simple-steps">
-          {STEPS.map(({icon: Icon,title,text},i)=><article key={title} className="simple-step">
-            <div className="simple-step-top"><span className="iie-feature-icon"><Icon size={25}/></span><span className="simple-step-number">{i+1}</span></div>
-            <h3>{title}</h3><p>{text}</p>
-          </article>)}
-        </div>
-      </section>
-
-      <section className="iie-endcap simple-endcap">
-        <div><h2>See a claim in action.</h2><p>Choose a district and check the latest available readings.</p></div>
-        <Link href="/demo" className="iie-btn primary">Start demo <ArrowRight size={18}/></Link>
-      </section>
-    </div>
-  );
-}
+import { ArrowRight, MapPin, ShieldCheck, CloudSun, ScanLine, FileCheck2, Sprout, CloudRain, ThermometerSun, Droplets, Satellite } from 'lucide-react';
+const STEPS=[{Icon:MapPin,title:'Select your district',text:'Choose one of nine supported agricultural districts.'},{Icon:CloudSun,title:'Check real conditions',text:'Retrieve recent weather and quality-screened satellite readings.'},{Icon:ScanLine,title:'Screen a claim',text:'See exactly which rules matched and where data is missing.'},{Icon:FileCheck2,title:'Keep the evidence',text:'Download a receipt and verify its checksum.'}];
+export default function HomePage(){return <div className="iie-home simple-home ag-home">
+  <section className="iie-hero simple-hero"><div className="iie-hero-photo" role="img" aria-label="Illustration of an Indian farmer in a field"/><div className="iie-hero-copy">
+    <div className="ag-overline"><span className="iie-status-dot online"/> Live environmental data</div><h1>Protect the farm.<br/><em>Trust the data.</em></h1><p>AgroShield explores a faster, more transparent way to assess weather-related crop claims using real data, not guesswork.</p>
+    <div className="iie-hero-actions"><Link href="/dashboard" className="iie-btn primary"><MapPin size={19}/> Check farm conditions <ArrowRight size={17}/></Link><Link href="/demo" className="iie-btn secondary">Check a claim</Link></div>
+    <p className="iie-hero-note"><ShieldCheck size={17}/> Research prototype. No real insurance or payments.</p>
+  </div><div className="ag-hero-overlay"><div className="ag-overline"><Satellite size={17}/> Evidence we check</div><div className="ag-hero-signals"><span><CloudRain size={19}/> Rainfall</span><span><ThermometerSun size={19}/> Temperature</span><span><Droplets size={19}/> Soil moisture</span><span><Sprout size={19}/> Crop greenness</span></div><Link href="/sources" className="ag-link">Explore data sources <ArrowRight size={14}/></Link></div></section>
+  <section className="iie-section simple-how" id="how-it-works"><div className="iie-section-head"><div><h2>From field to evidence.</h2><p>Four steps. No personal details required.</p></div></div>
+    <div className="ag-home-steps">{STEPS.map(({Icon,title,text},i)=><article key={title} className="simple-step"><div className="simple-step-top"><span className="iie-feature-icon"><Icon size={24}/></span><span className="ag-step-index">0{i+1}</span></div><h3>{title}</h3><p>{text}</p></article>)}</div>
+  </section>
+  <section className="ag-end"><div><h2>Real data. Clear decisions.</h2><p>Every reading includes a source and date. If evidence is missing, the assessment stays on hold.</p></div><Link href="/demo" className="ag-button">Run a claim check <ArrowRight size={18}/></Link></section>
+</div>;}

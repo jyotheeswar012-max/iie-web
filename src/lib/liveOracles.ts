@@ -9,7 +9,8 @@ export const LIVE_DISTRICTS: Record<string,{lat:number;lon:number;state:string}>
 export const PERILS = ['drought','flood','heatwave','cyclone'] as const;
 export type Peril = typeof PERILS[number];
 export type Reading = {value:number|null;source:'live'|'unavailable';unit:string;provider:string;observedAt:string|null;url:string;note:string};
-export type Snapshot = {district:string;state:string;coordinates:{lat:number;lon:number};fetchedAt:string;readings:Record<'rainfall_mm'|'temp_c'|'soil_moisture'|'ndvi',Reading>;wind:Reading};
+export type DailyWeather = {date:string;rain:number|null;temperature:number|null};
+export type Snapshot = {district:string;state:string;coordinates:{lat:number;lon:number};fetchedAt:string;readings:Record<'rainfall_mm'|'temp_c'|'soil_moisture'|'ndvi',Reading>;wind:Reading;daily?:DailyWeather[];corroboration?:{nasaRain:Reading;modelRain:Reading};satelliteAlternatives?:Reading[]};
 const weatherProvider='Open-Meteo (recent weather model data)';
 const modisProvider='NASA MODIS MOD13Q1 via ORNL DAAC';
 const powerProvider='NASA POWER MERRA-2';
@@ -31,11 +32,13 @@ async function weather(d:{lat:number;lon:number},now:Date,fetcher:typeof fetch){
   const end=iso(shift(new Date(`${today}T00:00:00Z`),-1));
   const start=iso(shift(new Date(`${end}T00:00:00Z`),-6));
   const api=url('https://api.open-meteo.com/v1/forecast',{latitude:d.lat,longitude:d.lon,past_days:7,forecast_days:1,timezone:'Asia/Kolkata',daily:'precipitation_sum,temperature_2m_max,wind_speed_10m_max',hourly:'soil_moisture_3_to_9cm'});
+  const daily:DailyWeather[]=[];
   const result={rainfall_mm:missing('mm / 7 days',weatherProvider,api,'Seven complete days required'),temp_c:missing('°C max / 7 days',weatherProvider,api,'Seven complete days required'),soil_moisture:missing('% vol (3–9 cm)',weatherProvider,api,'Complete hourly day required'),wind:missing('km/h max / 7 days',weatherProvider,api,'Seven complete days required')};
   try{
     const data=await getJson(api,fetcher);
     const dates=Array.from({length:7},(_,i)=>iso(shift(new Date(`${start}T00:00:00Z`),i)));
     const collect=(field:string,min:number,max:number)=>dates.map(date=>data.daily?.[field]?.[data.daily?.time?.indexOf(date)]).filter((x:unknown):x is number=>finite(x)&&x>=min&&x<=max);
+    for(const date of dates){const i=data.daily?.time?.indexOf(date);const r=data.daily?.precipitation_sum?.[i],t=data.daily?.temperature_2m_max?.[i];daily.push({date,rain:finite(r)&&r>=0&&r<=1500?round(r):null,temperature:finite(t)&&t>=-60&&t<=65?round(t):null});}
     const rain=collect('precipitation_sum',0,1500),temp=collect('temperature_2m_max',-60,65),wind=collect('wind_speed_10m_max',0,400);
     if(rain.length===7)result.rainfall_mm=live(round(rain.reduce((a:number,b:number)=>a+b,0)),'mm / 7 days',weatherProvider,end,api,`Model estimates, ${start} to ${end}`);
     if(temp.length===7)result.temp_c=live(round(Math.max(...temp)),'°C max / 7 days',weatherProvider,end,api,`Model estimates, ${start} to ${end}`);
@@ -43,7 +46,7 @@ async function weather(d:{lat:number;lon:number},now:Date,fetcher:typeof fetch){
     const soil=(data.hourly?.time??[]).flatMap((t:unknown,i:number)=>typeof t==='string'&&t.startsWith(`${end}T`)?[data.hourly?.soil_moisture_3_to_9cm?.[i]]:[]);
     if(soil.length===24&&soil.every((v:unknown)=>finite(v)&&v>=0&&v<=1))result.soil_moisture=live(round(soil.reduce((a:number,b:number)=>a+b,0)/24*100),'% vol (3–9 cm)',weatherProvider,end,api,`Modelled shallow soil moisture, daily mean for ${end}`);
   }catch(e){for(const item of Object.values(result))item.note=message(e);}
-  return result;
+  return {...result,daily};
 }
 /** NASA daily rain independently retrieved where recent, complete data are available. */
 async function nasaRain(d:{lat:number;lon:number},now:Date,fetcher:typeof fetch){
@@ -89,18 +92,19 @@ async function sentinelVegetation(d:{lat:number;lon:number},now:Date,fetcher:typ
   try{
     const data=await getJson(catalog,fetcher);
     const candidates=(data.features??[]).filter((x:{id?:string;properties?:Record<string,unknown>;assets?:Record<string,unknown>})=>typeof x.id==='string'&&x.properties&&typeof x.properties.datetime==='string'&&Date.parse(x.properties.datetime)>=now.getTime()-46*day&&Date.parse(x.properties.datetime)<=now.getTime()&&x.assets?.B04&&x.assets?.B08&&x.assets?.SCL).sort((a:{properties:{datetime:string}},b:{properties:{datetime:string}})=>b.properties.datetime.localeCompare(a.properties.datetime)).slice(0,3);
-    const tries=await Promise.all(candidates.map(async(item:{id:string;properties:{datetime:string};assets:Record<string,{['raster:bands']?:Array<{scale?:number;offset?:number}>}>})=>{
+    const tries=await Promise.all(candidates.map(async(item:{id:string;properties:{datetime:string};assets:Record<string,{['raster:bands']?:Array<{scale?:number;offset?:number;nodata?:number}>}>})=>{
       const point=new URL(`https://planetarycomputer.microsoft.com/api/data/v1/item/point/${d.lon},${d.lat}`);
       point.searchParams.set('collection','sentinel-2-l2a');point.searchParams.set('item',item.id);
-      point.searchParams.set('assets','B04,B08,SCL');
+      for(const asset of ['B04','B08','SCL'])point.searchParams.append('assets',asset);
       try{
         const pixel=await getJson(point.toString(),fetcher);
         if(!Array.isArray(pixel.values)||pixel.values.length!==3)return null;
-        const names=Array.isArray(pixel.band_names)&&pixel.band_names.length===3?pixel.band_names:['B04','B08','SCL'];
+        if(!Array.isArray(pixel.band_names)||pixel.band_names.length!==3)return null;
+        const names=pixel.band_names;
         const get=(name:string)=>{const i=names.findIndex((b:unknown)=>typeof b==='string'&&(b===name||b.startsWith(name+'_')||b.startsWith(name+':')));const v=pixel.values[i];return Array.isArray(v)&&v.length===1?v[0]:v;};
         const red=get('B04'),nir=get('B08'),scene=get('SCL');
         if(!finite(red)||!finite(nir)||!finite(scene)||![4,5].includes(scene))return null;
-        const reflectance=(v:number,band:string)=>{const meta=item.assets[band]?.['raster:bands']?.[0];if(finite(meta?.scale))return v*meta.scale+(finite(meta.offset)?meta.offset:0);return null;};
+        const reflectance=(v:number,band:string)=>{const meta=item.assets[band]?.['raster:bands']?.[0];if(finite(meta?.scale)&&v!==meta.nodata&&v>0)return v*meta.scale+(finite(meta.offset)?meta.offset:0);return null;};
         const r=reflectance(red,'B04'),n=reflectance(nir,'B08');
         if(r===null||n===null||r<0||n<0||r>1.5||n>1.5||r+n<=0)return null;
         return live(round((n-r)/(n+r),3),'NDVI index',provider,item.properties.datetime,point.toString(),'Sentinel-2 surface reflectance (one centroid pixel), scene classification verified as vegetation or bare ground');
@@ -113,10 +117,11 @@ async function sentinelVegetation(d:{lat:number;lon:number},now:Date,fetcher:typ
 export async function fetchLiveSnapshot(district:string,fetcher:typeof fetch=fetch,now=new Date()):Promise<Snapshot>{
   const key=resolveDistrict(district);if(!key)throw new Error('Unsupported district');const d=LIVE_DISTRICTS[key];
   const [w,rain,modis,sentinel]=await Promise.all([weather(d,now,fetcher),nasaRain(d,now,fetcher),vegetation(d,now,fetcher),sentinelVegetation(d,now,fetcher)]);
-  const ndvi=modis.source==='live'?modis:sentinel.source==='live'?sentinel:{...modis,note:`MODIS: ${modis.note}; Sentinel-2: ${sentinel.note}`};
+  // Prefer the more recent quality-screened observation; show both if available.
+  const ndvi=sentinel.source==='live'&&(modis.source!=='live'||Date.parse(sentinel.observedAt!)>Date.parse(modis.observedAt!))?sentinel:modis.source==='live'?modis:{...sentinel,note:`Sentinel-2: ${sentinel.note}; MODIS: ${modis.note}`};
   // Prefer the matching recent period; NASA is an explicit alternative if weather rain is missing.
   const rainfall=rain.source==='live'&&(!w.rainfall_mm.observedAt||rain.observedAt===w.rainfall_mm.observedAt)?rain:w.rainfall_mm.source==='live'?w.rainfall_mm:rain;
-  return {district:key,state:d.state,coordinates:{lat:d.lat,lon:d.lon},fetchedAt:now.toISOString(),readings:{rainfall_mm:rainfall,temp_c:w.temp_c,soil_moisture:w.soil_moisture,ndvi},wind:w.wind};
+  return {district:key,state:d.state,coordinates:{lat:d.lat,lon:d.lon},fetchedAt:now.toISOString(),readings:{rainfall_mm:rainfall,temp_c:w.temp_c,soil_moisture:w.soil_moisture,ndvi},wind:w.wind,daily:w.daily,corroboration:{nasaRain:rain,modelRain:w.rainfall_mm},satelliteAlternatives:[sentinel,modis]};
 }
 /** Equal-weight rule-based screening, not calibrated probabilities or proof of actual loss. */
 export function evaluateLiveQuorum(s:Snapshot,event:Peril,acreage=4.5,sumInsured=15700){
