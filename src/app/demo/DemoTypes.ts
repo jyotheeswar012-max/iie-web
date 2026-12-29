@@ -1,7 +1,7 @@
 export type Step = 'enroll'|'verify'|'execute'|'audit'|'ml';
 export type CState = 'ACTIVE'|'TRIGGERED'|'FRAUD_REVIEW'|'EXECUTED'|'REJECTED';
 export type ForceState = ''|'FRAUD_REVIEW'|'REJECTED';
-export type OracleSource = 'live_today'|'live_yesterday'|'cached_baseline'|'manual_override';
+export type OracleSource = 'live_today'|'live_yesterday'|'cached_baseline'|'manual_override'|'demo_fixed';
 
 export interface Policy {
   policy_id:string; contract_address:string; net_premium_inr:number;
@@ -17,11 +17,11 @@ export interface VerifyResult {
 }
 export interface ExecuteResult {
   success:boolean; policy_id:string; payout_inr:number; tx_hash:string;
-  block_number:number; upi_ref:string; rrn:string; farmer:string;
+  block_number:number; upi_ref:string|null; rrn:string|null; farmer:string;
   credited_to:string; method:string; sms_sent:string; message:string; impact:Record<string,unknown>;
   current_state?:CState; previous_state?:CState;
 }
-export interface AuditEntry { seq:number; ts:string; event:string; policy_id:string; hash:string; prev_hash:string; data:Record<string,unknown>; }
+export interface AuditEntry { seq:number; ts:string; event:string; policy_id:string; this_hash:string; prev_hash:string; data:Record<string,unknown>; }
 export interface MLResult {
   risk_score:number; risk_level:string; triggered:boolean; confidence_pct:number;
   log_likelihoods:Record<string,{llr:number;weight:string;label:string}>;
@@ -54,8 +54,8 @@ export const DIST_DEFAULTS:Record<string,{ndvi:number;temp_c:number;rainfall_mm:
   Ludhiana:{ndvi:0.52,temp_c:38.5,rainfall_mm:180,soil_moisture:55},
   Adilabad:{ndvi:0.29,temp_c:46.1,rainfall_mm:31,soil_moisture:18},
 };
-export const SRC_COL:Record<OracleSource,string>   = {live_today:'#4ade80',live_yesterday:'#fbbf24',cached_baseline:'#94a3b8',manual_override:'#a78bfa'};
-export const SRC_LABEL:Record<OracleSource,string> = {live_today:'🛰️ live · today',live_yesterday:'🕐 live · yesterday',cached_baseline:'📦 baseline',manual_override:'✏️ manual'};
+export const SRC_COL:Record<OracleSource,string>   = {live_today:'#4ade80',live_yesterday:'#fbbf24',cached_baseline:'#94a3b8',manual_override:'#a78bfa',demo_fixed:'#60a5fa'};
+export const SRC_LABEL:Record<OracleSource,string> = {live_today:'🛰️ live · today',live_yesterday:'🕐 live · yesterday',cached_baseline:'📦 baseline',manual_override:'✏️ manual',demo_fixed:'🧪 demo fixture'};
 export const HI:Record<string,string> = {
   enroll:'किसान नामांकन',oracle:'ओरेकल जाँच',execute:'भुगतान करें',audit:'ऑडिट शृंखला',ml:'जोखिम मॉडल',
   loading:'प्रसंस्करण…',payout_done:'✅ भुगतान हो गया!',sms_label:'📱 किसान को SMS',ramesh_btn:'रमेश के रूप में नामांकित करें',

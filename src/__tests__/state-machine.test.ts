@@ -1,9 +1,11 @@
 /**
  * Unit tests: IIE Policy State Machine + Audit Chain Integrity
- * Run with: npx jest src/__tests__/state-machine.test.ts
+ * Run with: npm test
  */
 
 import { createHash } from 'crypto';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 
 // ── State Machine ────────────────────────────────────────────────────────────────────
 
@@ -102,7 +104,7 @@ describe('IIE Policy State Machine', () => {
         { source: 'ISRO',  ndvi: 0.22, weight: 0.25 },
         { source: 'ICAR',  ndvi: 0.19, weight: 0.15 },
       ];
-      expect(computeQuorumScore(oracles)).toBeCloseTo(1.0, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (1.0)) < 0.5 * 10 ** -(5));
     });
 
     it('returns 0.0 when no oracle triggers', () => {
@@ -112,7 +114,7 @@ describe('IIE Policy State Machine', () => {
         { source: 'ISRO',  ndvi: 0.70, weight: 0.25 },
         { source: 'ICAR',  ndvi: 0.65, weight: 0.15 },
       ];
-      expect(computeQuorumScore(oracles)).toBeCloseTo(0.0, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (0.0)) < 0.5 * 10 ** -(5));
     });
 
     it('returns partial quorum when only 2 of 4 trigger', () => {
@@ -123,54 +125,54 @@ describe('IIE Policy State Machine', () => {
         { source: 'ICAR',  ndvi: 0.65, weight: 0.15 },  // does not
       ];
       // triggered weight = 0.30 + 0.25 = 0.55, total = 1.0
-      expect(computeQuorumScore(oracles)).toBeCloseTo(0.55, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (0.55)) < 0.5 * 10 ** -(5));
     });
 
     it('triggers flood on rainfall > 200mm', () => {
       const oracles: OracleData[] = [
         { source: 'IMD',  rainfall: 250, weight: 1.0 },
       ];
-      expect(computeQuorumScore(oracles)).toBeCloseTo(1.0, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (1.0)) < 0.5 * 10 ** -(5));
     });
 
     it('does NOT trigger flood on rainfall exactly 200mm', () => {
       const oracles: OracleData[] = [
         { source: 'IMD',  rainfall: 200, weight: 1.0 },
       ];
-      expect(computeQuorumScore(oracles)).toBeCloseTo(0.0, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (0.0)) < 0.5 * 10 ** -(5));
     });
 
     it('triggers cyclone on windSpeed > 74 km/h', () => {
       const oracles: OracleData[] = [
         { source: 'IMD',  windSpeed: 80, weight: 1.0 },
       ];
-      expect(computeQuorumScore(oracles)).toBeCloseTo(1.0, 5);
+      assert.ok(Math.abs((computeQuorumScore(oracles)) - (1.0)) < 0.5 * 10 ** -(5));
     });
   });
 
   describe('transition', () => {
     it('ACTIVE → TRIGGERED when quorum >= 0.75', () => {
-      expect(transition('ACTIVE', 0.94, false)).toBe('TRIGGERED');
+      assert.equal(transition('ACTIVE', 0.94, false), 'TRIGGERED');
     });
 
     it('ACTIVE stays ACTIVE when quorum < 0.75', () => {
-      expect(transition('ACTIVE', 0.55, false)).toBe('ACTIVE');
+      assert.equal(transition('ACTIVE', 0.55, false), 'ACTIVE');
     });
 
     it('ACTIVE stays ACTIVE at quorum exactly 0.74', () => {
-      expect(transition('ACTIVE', 0.74, false)).toBe('ACTIVE');
+      assert.equal(transition('ACTIVE', 0.74, false), 'ACTIVE');
     });
 
     it('TRIGGERED → EXECUTED when payout confirmed', () => {
-      expect(transition('TRIGGERED', 0.94, true)).toBe('EXECUTED');
+      assert.equal(transition('TRIGGERED', 0.94, true), 'EXECUTED');
     });
 
     it('TRIGGERED stays TRIGGERED when payout not confirmed', () => {
-      expect(transition('TRIGGERED', 0.94, false)).toBe('TRIGGERED');
+      assert.equal(transition('TRIGGERED', 0.94, false), 'TRIGGERED');
     });
 
     it('EXECUTED stays EXECUTED regardless of inputs', () => {
-      expect(transition('EXECUTED', 1.0, true)).toBe('EXECUTED');
+      assert.equal(transition('EXECUTED', 1.0, true), 'EXECUTED');
     });
   });
 
@@ -190,7 +192,7 @@ describe('IIE Audit Chain Integrity', () => {
 
   it('valid chain passes integrity check', () => {
     const chain = buildChain();
-    expect(verifyChain(chain).valid).toBe(true);
+    assert.equal(verifyChain(chain).valid, true);
   });
 
   it('tampered record fails integrity check', () => {
@@ -198,27 +200,27 @@ describe('IIE Audit Chain Integrity', () => {
     // Tamper with record 2
     chain[2] = { ...chain[2], data: { txHash: '0xmalicious' } };
     const result = verifyChain(chain);
-    expect(result.valid).toBe(false);
-    expect(result.brokenAt).toBe(2);
+    assert.equal(result.valid, false);
+    assert.equal(result.brokenAt, 2);
   });
 
   it('broken prevHash link fails integrity check', () => {
     const chain = buildChain();
     chain[1] = { ...chain[1], prevHash: '0'.repeat(64) };
     const result = verifyChain(chain);
-    expect(result.valid).toBe(false);
-    expect(result.brokenAt).toBe(1);
+    assert.equal(result.valid, false);
+    assert.equal(result.brokenAt, 1);
   });
 
   it('single-record chain is always valid', () => {
     const chain = [buildChain()[0]];
-    expect(verifyChain(chain).valid).toBe(true);
+    assert.equal(verifyChain(chain).valid, true);
   });
 
   it('each record hash is deterministic', () => {
     const r1 = createAuditRecord(1, 'test', '2026-01-01T00:00:00Z', { x: 1 }, '0'.repeat(64));
     const r2 = createAuditRecord(1, 'test', '2026-01-01T00:00:00Z', { x: 1 }, '0'.repeat(64));
-    expect(r1.hash).toBe(r2.hash);
+    assert.equal(r1.hash, r2.hash);
   });
 
 });
@@ -228,27 +230,27 @@ describe('IIE Fraud Detection', () => {
   it('flags payout within 72h of enrollment', () => {
     const enrolled = new Date('2026-06-01T09:00:00Z');
     const payout   = new Date('2026-06-01T12:00:00Z'); // 3h later
-    expect(isFraud(enrolled, payout, 90, null)).toBe(true);
+    assert.equal(isFraud(enrolled, payout, 90, null), true);
   });
 
   it('allows payout after 72h', () => {
     const enrolled = new Date('2026-06-01T09:00:00Z');
     const payout   = new Date('2026-06-05T09:00:00Z'); // 4 days later
-    expect(isFraud(enrolled, payout, 90, null)).toBe(false);
+    assert.equal(isFraud(enrolled, payout, 90, null), false);
   });
 
   it('flags re-enrollment within 90-day window', () => {
     const lastEnroll = new Date('2026-04-01T00:00:00Z');
     const newEnroll  = new Date('2026-06-01T00:00:00Z'); // 61 days later
     const payout     = new Date('2026-06-15T00:00:00Z');
-    expect(isFraud(newEnroll, payout, 90, lastEnroll)).toBe(true);
+    assert.equal(isFraud(newEnroll, payout, 90, lastEnroll), true);
   });
 
   it('allows re-enrollment after 90 days', () => {
     const lastEnroll = new Date('2026-01-01T00:00:00Z');
     const newEnroll  = new Date('2026-06-01T00:00:00Z'); // 151 days later
     const payout     = new Date('2026-06-15T00:00:00Z');
-    expect(isFraud(newEnroll, payout, 90, lastEnroll)).toBe(false);
+    assert.equal(isFraud(newEnroll, payout, 90, lastEnroll), false);
   });
 
 });

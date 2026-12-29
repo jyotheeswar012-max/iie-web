@@ -83,15 +83,19 @@ export function useOracle(district: string): UseOracleResult {
     } catch (err) {
       if (callId !== fetchCount.current) return;
       setError(err instanceof Error ? err.message : 'Oracle fetch failed');
-      setSource('cache');
-      setCacheReason('Live data delayed; showing recent valid baseline');
+      setData(null);
+      setSource('idle');
+      setCacheReason('');
     } finally {
       if (callId === fetchCount.current) setLoading(false);
     }
   };
 
   useEffect(() => {
+    setData(null);
     fetchOracle();
+    const invalidatePending = () => { fetchCount.current++; };
+    return invalidatePending;
   }, [district]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { data, source, cacheReason, loading, error, refetch: fetchOracle };

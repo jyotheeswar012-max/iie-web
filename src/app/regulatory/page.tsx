@@ -363,7 +363,7 @@ export default function RegulatoryPage() {
               The Digital Personal Data Protection Act 2023 applies to all digital
               processing of personal data of Indian residents. Farmer enrollment data —
               Aadhaar-linked identity, land records, mobile number — is personal data
-              under DPDP. IIE\'s architecture was designed from the ground up
+              under DPDP. IIE\&apos;s architecture was designed from the ground up
               to comply. Every principle below has a specific technical control.
             </div>
 
@@ -615,7 +615,7 @@ export default function RegulatoryPage() {
               fontSize: 13, color: C.sub, lineHeight: 1.7,
             }}>
               <strong style={{ color: C.amber }}>Why one state, one peril? </strong>
-              India\'s parametric insurance landscape has two dead pilots for every live product
+              India\&apos;s parametric insurance landscape has two dead pilots for every live product
               — most failed on pricing calibration and basis risk after scaling too fast.
               10,000 farmers in 5 MP districts gives us 2–3 trigger seasons of outcome data
               before we ask IRDAI for a pan-India product filing.

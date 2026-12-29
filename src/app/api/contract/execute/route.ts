@@ -91,16 +91,19 @@ export async function POST(req: NextRequest) {
       quorum_confidence = 88,
     } = body;
 
+    if (typeof policy_id !== 'string' || typeof farmer_name !== 'string' || !farmer_name.trim() || typeof quorum_confidence !== 'number' || !Number.isFinite(quorum_confidence) || quorum_confidence < 0 || quorum_confidence > 100 || (payout_amount != null && (typeof payout_amount !== 'number' || !Number.isFinite(payout_amount) || payout_amount < 0)) || (force_state != null && !['FRAUD_REVIEW','REJECTED'].includes(force_state))) {
+      return cors(NextResponse.json({ error: 'Invalid claim execution inputs' }, { status: 400 }));
+    }
+    const payout = payout_amount ?? 0;
     const ts_now   = new Date().toISOString();
     const blockBase = 5380000 + Math.floor(Math.random() * 9000);
 
     // ── Determine final state ──
     let final_state: ContractState = 'EXECUTED';
     let reject_reason = '';
-    if (force_state === 'FRAUD_REVIEW') final_state = 'FRAUD_REVIEW';
+    if (force_state === 'FRAUD_REVIEW' && payout > 0 && quorum_confidence >= 75) final_state = 'FRAUD_REVIEW';
     else if (force_state === 'REJECTED') { final_state = 'REJECTED'; reject_reason = 'Manual override — quorum not met'; }
-    else if (quorum_confidence < 50) { final_state = 'REJECTED'; reject_reason = `Quorum ${quorum_confidence}% < 50% minimum`; }
-    else if (quorum_confidence < 75) { final_state = 'FRAUD_REVIEW'; }
+    else if (payout <= 0 || quorum_confidence < 75) { final_state = 'REJECTED'; reject_reason = payout <= 0 ? 'No eligible payout from verification' : `Quorum ${quorum_confidence}% < 75% minimum`; }
 
     // ── Build transition history ──
     const transitions: StateTransition[] = [];
@@ -128,16 +131,12 @@ export async function POST(req: NextRequest) {
         policy_id, blockBase, 2));
     } else if (final_state === 'EXECUTED') {
       transitions.push(makeTransition('TRIGGERED', 'EXECUTED',
-        'PaymentEngine-NPCI', `IMPS payout ₹${(payout_amount ?? 62500).toLocaleString()} credited. UPI cleared. NPCI UTR generated.`,
-        policy_id, blockBase, 2));
-    } else if (final_state === 'REJECTED') {
-      transitions.push(makeTransition('TRIGGERED', 'REJECTED',
-        'ClaimsAgent-v2', 'Primary threshold not met after re-evaluation.',
+        'PaymentEngine-NPCI', `IMPS payout ₹${payout.toLocaleString()} credited. UPI cleared. NPCI UTR generated.`,
         policy_id, blockBase, 2));
     }
 
     // 4. FRAUD_REVIEW → EXECUTED (cleared)
-    if (final_state === 'FRAUD_REVIEW' && quorum_confidence >= 60) {
+    if (final_state === 'FRAUD_REVIEW' && force_state !== 'FRAUD_REVIEW' && quorum_confidence >= 75) {
       transitions.push(makeTransition('FRAUD_REVIEW', 'EXECUTED',
         'HumanReviewer-IRDAI', 'Manual review passed. Claim verified authentic. Payout authorised.',
         policy_id, blockBase, 3));
@@ -148,7 +147,6 @@ export async function POST(req: NextRequest) {
     const exec_tx = transitions[transitions.length - 1];
 
     // ── Payment details ──
-    const payout = payout_amount ?? 62500;
     const upi_ref = 'UPI' + Math.random().toString(36).slice(2,10).toUpperCase();
     const rrn     = 'RRN' + Date.now().toString().slice(-10);
 
@@ -165,6 +163,8 @@ export async function POST(req: NextRequest) {
       success: current_state === 'EXECUTED',
       policy_id,
       farmer_name,
+      farmer: farmer_name,
+      simulation: true,
       payout_inr: current_state === 'EXECUTED' ? payout : 0,
       current_state,
       previous_state: transitions.length >= 2 ? transitions[transitions.length - 2].to : 'ACTIVE',

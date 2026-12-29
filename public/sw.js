@@ -9,7 +9,7 @@
  *   • Passes through everything else unchanged.
  */
 
-const CACHE_NAME   = 'iie-oracle-v1';
+const CACHE_NAME   = 'iie-oracle-v2';
 const TIMEOUT_MS   = 800;
 const PRECACHE_URLS = [
   '/scenarios/drought.json',
@@ -30,7 +30,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        keys.filter((k) => k.startsWith('iie-oracle-') && k !== CACHE_NAME).map((k) => caches.delete(k))
       )
     )
   );
@@ -72,16 +72,18 @@ function districtToScenario(url) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = request.url;
+  const parsed = new URL(url);
+  if (request.method !== 'GET' || parsed.origin !== self.location.origin) return;
 
   // 1. /api/oracle — network-first with 800ms timeout, SW-level fallback
-  if (url.includes('/api/oracle')) {
+  if (parsed.pathname === '/api/oracle') {
     event.respondWith(
       networkWithTimeout(request, TIMEOUT_MS)
         .then(async (res) => {
           // Cache a fresh copy of a successful live response
-          if (res.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            cache.put(request, res.clone());
+          if (!res.ok) {
+            if (res.status < 500) return res;
+            throw new Error('Oracle unavailable');
           }
           return res;
         })
@@ -120,7 +122,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. /scenarios/*.json — cache-first (static baselines never change mid-demo)
-  if (url.includes('/scenarios/')) {
+  if (parsed.pathname.startsWith('/scenarios/')) {
     event.respondWith(
       caches.match(request).then((cached) => cached ?? fetch(request))
     );

@@ -4,7 +4,7 @@ import type { CState, Agent, TrainMetrics, ExecuteResult } from './DemoTypes';
 import { STATE_COL, SRC_COL, SRC_LABEL, HI } from './DemoTypes';
 
 export function Spin(){return <span style={{display:'inline-block',width:14,height:14,border:'2px solid #ffffff33',borderTop:'2px solid #fff',borderRadius:'50%',animation:'spin 0.7s linear infinite',flexShrink:0}} />;}
-export function Chip({h}:{h:string}){return <span style={{fontFamily:'monospace',fontSize:10,background:'#1e293b',border:'1px solid #334155',borderRadius:4,padding:'2px 6px',color:'#94a3b8',wordBreak:'break-all'}}>{h.slice(0,22)}…</span>;}
+export function Chip({h}:{h?:string|null}){return <span style={{fontFamily:'monospace',fontSize:10,background:'#1e293b',border:'1px solid #334155',borderRadius:4,padding:'2px 6px',color:'#94a3b8',wordBreak:'break-all'}}>{h ? h.slice(0,22)+'…' : '—'}</span>;}
 export function Badge({label,color='#0f766e'}:{label:string;color?:string}){return <span style={{background:`${color}22`,color,border:`1px solid ${color}44`,borderRadius:6,padding:'2px 9px',fontSize:11,fontWeight:600,whiteSpace:'nowrap'}}>{label}</span>;}
 export function Dot({s}:{s:CState}){
   const c=STATE_COL[s]??'#94a3b8';
@@ -62,7 +62,7 @@ export function TrainPanel({train}:{train:TrainMetrics}){
   return(
     <Card>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10,flexWrap:'wrap',gap:6}}>
-        <div style={{fontSize:12,fontWeight:700,color:'#e2e8f0'}}>🧠 ML Training Metrics</div>
+        <div style={{fontSize:12,fontWeight:700,color:'#e2e8f0'}}>🧠 Simulated GB Training Comparison</div>
         <div style={{display:'flex',gap:6,flexWrap:'wrap'}}><Badge label={train.algorithm} color='#38bdf8'/><Badge label={train.version} color='#a78bfa'/></div>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:7}} className="g4">
@@ -118,9 +118,9 @@ export function ClaimModal({exec,onClose,hindi}:{exec:ExecuteResult;onClose:()=>
           <div style={{position:'absolute',inset:-20,borderRadius:'50%',border:'4px solid #4ade80',animation:'burstRing 0.7s ease-out both',opacity:0}} />
           <div style={{fontSize:56,lineHeight:1}}>🎉</div>
         </div>
-        <div style={{fontSize:20,fontWeight:900,color:'#4ade80',marginBottom:4}}>{hindi?'भुगतान हो गया!':'Claim Triggered!'}</div>
+        <div style={{fontSize:20,fontWeight:900,color:'#4ade80',marginBottom:4}}>{hindi?'भुगतान हो गया!':'Simulated Claim Triggered!'}</div>
         <div style={{fontSize:38,fontWeight:900,color:'#34d399',marginBottom:6,animation:'celebrate 0.6s ease'}}>₹{exec.payout_inr.toLocaleString()}</div>
-        <div style={{fontSize:13,color:'#64748b',marginBottom:18}}>{hindi?`${exec.farmer} के खाते में IMPS द्वारा`:`Credited to ${exec.farmer} via IMPS`}</div>
+        <div style={{fontSize:13,color:'#64748b',marginBottom:18}}>{hindi?`${exec.farmer} के खाते में IMPS द्वारा`:`Simulated credit to ${exec.farmer} via IMPS`}</div>
         <div style={{background:'#052e16',border:'1px solid #166534',borderRadius:12,padding:'12px 14px',marginBottom:14,textAlign:'left'}}>
           <div style={{fontSize:10,color:'#4ade80',fontWeight:700,marginBottom:5,letterSpacing:'0.04em'}}>{hindi?HI.sms_label:'📱 SMS SENT TO FARMER'}</div>
           <div style={{fontSize:11,color:'#d1fae5',lineHeight:1.7,fontFamily:'monospace'}}>{exec.sms_sent}</div>
@@ -136,7 +136,7 @@ export function ClaimModal({exec,onClose,hindi}:{exec:ExecuteResult;onClose:()=>
           <div><span style={{color:'#78716c'}}>{hindi?'परंपरागत:':'Traditional:'}</span> <b style={{color:'#f87171'}}>180 {hindi?'दिन':'days'}</b></div>
           <div><span style={{color:'#78716c'}}>IIE:</span> <b style={{color:'#4ade80'}}>2.3 sec</b></div>
           <div><span style={{color:'#78716c'}}>{hindi?'फ़ॉर्म:':'Forms:'}</span> <b style={{color:'#4ade80'}}>{hindi?'शून्य':'Zero'}</b></div>
-          <div><span style={{color:'#78716c'}}>{hindi?'धोखाधड़ी:':'Fraud:'}</span> <b style={{color:'#4ade80'}}>{hindi?'असंभव':'Impossible'}</b></div>
+          <div><span style={{color:'#78716c'}}>{hindi?'धोखाधड़ी:':'Fraud:'}</span> <b style={{color:'#4ade80'}}>{hindi?'असंभव':'Review checks'}</b></div>
         </div>
         <button onClick={onClose} style={{background:'linear-gradient(135deg,#065f46,#047857)',color:'#d1fae5',border:'none',borderRadius:10,padding:'11px 28px',fontSize:13,fontWeight:700,cursor:'pointer'}}>{hindi?'बंद करें':'Close'}</button>
       </div>

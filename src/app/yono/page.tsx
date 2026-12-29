@@ -573,7 +573,7 @@ function PayoutScreen({ onRestart }: { onRestart: () => void }) {
               ))}
             </div>
             <div style={{ background: '#f0fff4', border: `1px solid ${SBI_GREEN}`, borderRadius: 12, padding: '10px 14px', marginBottom: 12, fontSize: 11, color: '#1a4731' }}>
-              📱 SMS sent: "IMPS Dr ₹72,000 UPI Ref {upiRef}. Crop insurance claim settled via YONO Oracle IIE. Traditional wait: 180 days. Yours: 2.3 sec."
+              📱 SMS sent: &quot;IMPS Dr ₹72,000 UPI Ref {upiRef}. Crop insurance claim settled via YONO Oracle IIE. Traditional wait: 180 days. Yours: 2.3 sec.&quot;
             </div>
             <div style={{ textAlign: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: SBI_TEAL, fontWeight: 700 }}>Powered by YONO Oracle</div>

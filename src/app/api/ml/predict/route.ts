@@ -78,7 +78,10 @@ export async function POST(req: NextRequest) {
       rainfall_mm?:number; soil_moisture_pct?:number; event_type?:string;
     };
 
-    const ev = (event_type as string).toLowerCase();
+    if (typeof district !== 'string' || typeof event_type !== 'string' || ![ndvi,temp_c,rainfall_mm,soil_moisture_pct].every(v=>typeof v==='number' && Number.isFinite(v)) || ndvi < 0 || ndvi > 1 || rainfall_mm < 0 || soil_moisture_pct < 0 || soil_moisture_pct > 100) {
+      return cors(NextResponse.json({ error: 'Invalid ML inputs; check numeric ranges' }, { status: 400 }));
+    }
+    const ev = event_type.toLowerCase();
     const hs = DIST_STATS[district] ?? { ndvi_mean:0.44, ndvi_std:0.08, rain_mean:80, rain_std:20 };
 
     // ── Step 1: compute z-score derived features ───────────────────────────────

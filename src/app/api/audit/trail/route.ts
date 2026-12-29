@@ -3,7 +3,7 @@
  *
  * Returns the IIE hash-chained ledger.
  * Each entry's this_hash = SHA256(prev_hash + JSON(payload)).
- * The algorithm is the same djb2×9 used in /blockchain, so
+ * SHA-256 digests are computed using Web Crypto, so
  * judges can independently verify any hash.
  *
  * Query params:
@@ -13,20 +13,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'edge';
 
-function sha256mock(input: string): string {
-  let h = 0;
-  for (let i = 0; i < input.length; i++) h = ((Math.imul(31, h) + input.charCodeAt(i)) | 0);
-  const b = Math.abs(h).toString(16).padStart(8, '0');
-  return (b.repeat(9)).slice(0, 64);
-}
-
-function hashBlock(prevHash: string, payload: Record<string, unknown>): string {
-  return sha256mock(prevHash + JSON.stringify(payload));
+async function hashBlock(prevHash: string, payload: Record<string, unknown>): Promise<string> {
+  const bytes = new TextEncoder().encode(prevHash + JSON.stringify(payload));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function cors(res: NextResponse) {
   res.headers.set('Access-Control-Allow-Origin', '*');
-  res.headers.set('Access-Control-Allow-Methods', 'GET,OPTIONS');
+  res.headers.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.headers.set('Access-Control-Allow-Headers', 'Content-Type, X-Judge-Key');
   return res;
 }
@@ -35,7 +30,8 @@ export async function OPTIONS() { return cors(new NextResponse(null, { status: 2
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const filterPolicy = searchParams.get('policy_id');
-  const limitParam   = parseInt(searchParams.get('limit') ?? '100', 10);
+  const limitParam = Number(searchParams.get('limit') ?? '100');
+  if (!Number.isInteger(limitParam) || limitParam < 1) return cors(NextResponse.json({ error: 'Invalid limit' }, { status: 400 }));
 
   const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
 
@@ -79,10 +75,11 @@ export async function GET(req: NextRequest) {
   const GENESIS_HASH = GENESIS;
   let prev_hash = GENESIS_HASH;
   let seq = 0;
-  const ledger = RAW_EVENTS.map(e => {
+  const ledger = [];
+  for (const e of RAW_EVENTS) {
     seq++;
     const payload = { seq, event: e.event, ts: e.ts, ...e.data };
-    const this_hash = hashBlock(prev_hash, payload);
+    const this_hash = await hashBlock(prev_hash, payload);
     const entry = {
       seq,
       ts:        e.ts,
@@ -93,8 +90,8 @@ export async function GET(req: NextRequest) {
       data:      e.data,
     };
     prev_hash = this_hash;
-    return entry;
-  });
+    ledger.push(entry);
+  }
 
   // Filter and limit
   const filtered = ledger
@@ -106,10 +103,44 @@ export async function GET(req: NextRequest) {
     total_entries: ledger.length,
     returned:      filtered.length,
     genesis_hash:  GENESIS_HASH,
-    algorithm: 'djb2×9 (64 hex chars) — same function used in /blockchain page. Production: SubtleCrypto.digest(SHA-256)',
+    algorithm: 'SHA-256 (Web Crypto)',
+    simulation: true,
     verify_instruction: 'For each entry: SHA256(prev_hash + JSON.stringify({seq,event,ts,...data})) must equal this_hash.',
     params: { policy_id: filterPolicy ?? 'all', limit: limitParam },
     ledger: filtered,
     served_at: new Date().toISOString(),
   }));
+}
+
+ /** Build a stateless audit receipt for the current simulated claim. */
+export async function POST(req: NextRequest) {
+  try {
+    const { policy_id, contract_state, weighted_confidence, payout_inr, tx_hash } = await req.json();
+    if (typeof policy_id !== 'string' || !policy_id.trim() || !['EXECUTED','REJECTED','FRAUD_REVIEW'].includes(contract_state) ||
+        !Number.isFinite(weighted_confidence) || weighted_confidence < 0 || weighted_confidence > 100 ||
+        !Number.isFinite(payout_inr) || payout_inr < 0 || typeof tx_hash !== 'string' ||
+        (contract_state === 'EXECUTED' ? payout_inr <= 0 : payout_inr !== 0)) {
+      return cors(NextResponse.json({ error: 'Invalid simulated audit receipt' }, { status: 400 }));
+    }
+    const genesis_hash = '0'.repeat(64);
+    let prev_hash = genesis_hash;
+    const ts = new Date().toISOString();
+    const events = [
+      { event: 'POLICY_ENROLLED', data: { policy_id } },
+      { event: 'ORACLE_VERIFIED', data: { policy_id, weighted_confidence } },
+      { event: 'CONTRACT_' + contract_state, data: { policy_id, payout_inr, tx_hash } },
+    ];
+    const ledger = [];
+    for (let i = 0; i < events.length; i++) {
+      const { event, data } = events[i];
+      const seq = i + 1;
+      const this_hash = await hashBlock(prev_hash, { seq, event, ts, ...data });
+      ledger.push({ seq, ts, event, policy_id, prev_hash, this_hash, data });
+      prev_hash = this_hash;
+    }
+    return cors(NextResponse.json({ chain_valid: true, total_entries: ledger.length, genesis_hash,
+      algorithm: 'SHA-256 (Web Crypto)', simulation: true, ledger }));
+  } catch {
+    return cors(NextResponse.json({ error: 'Invalid audit request' }, { status: 400 }));
+  }
 }

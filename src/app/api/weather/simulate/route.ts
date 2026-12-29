@@ -84,8 +84,13 @@ export async function GET(req: NextRequest) {
   try {
     const url      = new URL(req.url);
     const district = url.searchParams.get('district') ?? 'Barmer';
-    const days     = Math.min(30, Math.max(1, parseInt(url.searchParams.get('days') ?? '7')));
+    const requestedDays = Number(url.searchParams.get('days') ?? '7');
+    const days = Math.min(30, Math.max(1, requestedDays));
     const date_str = url.searchParams.get('date') ?? new Date().toISOString().slice(0,10);
+
+    if (!Number.isInteger(requestedDays) || requestedDays < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date_str) || !Number.isFinite(Date.parse(date_str)) || new Date(date_str).toISOString().slice(0,10) !== date_str) {
+      return cors(NextResponse.json({ error: 'days must be a positive integer and date a valid YYYY-MM-DD' }, { status: 400 }));
+    }
 
     const cl = CLIMATOLOGY[district] ?? CLIMATOLOGY['Barmer'];
     const seed = strHash(district + date_str);
@@ -122,7 +127,7 @@ export async function GET(req: NextRequest) {
         cl.soil_mean + rain_mm * 0.4 - temp_c * 0.3 + normalRandom(rng, 0, 4)
       )).toFixed(1);
 
-      const hi = heatIndex(temp_c, parseFloat(humidity));
+      const hi = heatIndex(temp_c, humidity);
       const probs = eventProbability(temp_c, rain_mm, prev_ndvi);
 
       // IMD-style district weather code
@@ -136,7 +141,7 @@ export async function GET(req: NextRequest) {
         temp_max: +(temp_c + normalRandom(rng, 1.8, 0.4)).toFixed(1),
         temp_min: +(temp_c - normalRandom(rng, 5.2, 1.1)).toFixed(1),
         rainfall_mm: rain_mm,
-        humidity_pct: parseFloat(humidity),
+        humidity_pct: humidity,
         wind_speed_kmh: wind_kmh,
         wind_direction: ['N','NE','E','SE','S','SW','W','NW'][Math.floor(rng()*8)],
         ndvi: prev_ndvi,

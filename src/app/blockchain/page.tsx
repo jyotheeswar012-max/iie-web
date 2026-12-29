@@ -530,7 +530,7 @@ export default function BlockchainPage() {
               <div style={{ fontFamily:'monospace', fontSize:13, lineHeight:2,
                 background:C.panel2, borderRadius:10, padding:'16px 20px',
                 border:`1px solid ${C.border}` }}>
-                <div><span style={{color:C.sub}}>// Every block</span></div>
+                <div><span style={{color:C.sub}}>{'// Every block'}</span></div>
                 <div>
                   <span style={{color:C.orange}}>this_hash</span>
                   <span style={{color:C.sub}}> = </span>
@@ -542,10 +542,10 @@ export default function BlockchainPage() {
                   <span style={{color:C.sub}}> )</span>
                 </div>
                 <div style={{marginTop:8, color:C.sub, fontSize:11}}>
-                  // Current implementation: djb2 × 9 rounds (64 hex chars)
+                  {'// Local visual demo: djb2 × 9 (not SHA-256)'}
                 </div>
                 <div style={{color:C.sub, fontSize:11}}>
-                  // Production: SubtleCrypto.digest(&apos;SHA-256&apos;, encoder.encode(input))
+                  {"// Audit API: SubtleCrypto.digest('SHA-256', encoder.encode(input))"}
                 </div>
               </div>
               <div style={{ marginTop:14, fontSize:13, color:C.sub, lineHeight:1.7 }}>

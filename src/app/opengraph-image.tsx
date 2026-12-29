@@ -88,7 +88,7 @@ export default function OGImage() {
           display: 'flex',
         }}
       >
-        India's first fully autonomous parametric crop insurance engine
+        India&apos;s first fully autonomous parametric crop insurance engine
       </div>
 
       {/* Pills */}

@@ -121,7 +121,8 @@ export async function GET(_req: NextRequest) {
   }));
 
   return cors(NextResponse.json({
-    status: 'trained',
+    status: 'simulated',
+    simulation: true,
     model: 'GradientBoostingClassifier',
     version: '3.0.0',
     config: {
@@ -183,7 +184,7 @@ export async function GET(_req: NextRequest) {
     learning_curve,
     calibration_curve,
     district_metrics,
-    note: 'All metrics computed on held-out test set (20% stratified split). Training data: PMFBY district records 2018-2025 + NASA/IMD oracle readings.',
+    note: 'Illustrative simulated gradient boosting training metrics; actual deployed inference uses committed logistic regression weights.',
     ts: new Date().toISOString(),
   }));
 }

@@ -1,7 +1,7 @@
 # 🌾 AgroShield IIE — Invisible Insurance Engine for YONO Kisan
 
 [![Live](https://img.shields.io/badge/Vercel-Live-brightgreen?logo=vercel)](https://iie-web-yono.vercel.app)
-[![Next.js](https://img.shields.io/badge/Next.js-14.2.3-black?logo=nextdotjs)](https://nextjs.org)
+[![Next.js](https://img.shields.io/badge/Next.js-14.2.35-black?logo=nextdotjs)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4.5-3178c6?logo=typescript)](https://www.typescriptlang.org)
 [![Tailwind](https://img.shields.io/badge/Tailwind-3.4.4-06b6d4?logo=tailwindcss)](https://tailwindcss.com)
 [![Pitch Deck](https://img.shields.io/badge/Pitch%20Deck-PDF-F68B1F?logo=adobeacrobatreader)](https://github.com/jyotheeswar012-max/iie-web/blob/main/pitch-deck.pdf)
@@ -35,7 +35,7 @@ Every row below is the same answer you will find in JUDGES.md and in the live UI
 | **Oracle 4 — ICAR soil moisture** | 🟡 **Simulated** — calibrated to ICAR NICRA ranges | Production target: ICAR NICRA API |
 | **Smart contract state machine** | 🟢 **Live logic** — TypeScript FSM, TRIGGERED→EXECUTED | `src/app/api/contract/` |
 | **Hyperledger Fabric on-chain** | 🔴 **Not deployed** — immutable SHA-256 audit chain, Fabric-ready design | Production roadmap Q3 2026 |
-| **SHA-256 audit trail** | 🟢 **Real** — computed via `crypto.subtle` on every verify call | `src/app/api/oracle/verify/route.ts` |
+| **SHA-256 audit trail** | 🟢 **Real** — computed via `crypto.subtle` by the audit receipt API | `src/app/api/oracle/verify/route.ts` |
 | **Payout math** | 🟢 **Transparent** — deficit% → loss_factor → acreage × SI × factor = payout | `src/app/api/oracle/verify/route.ts` · see formula below |
 | **IMPS settlement (2.8s)** | 🟡 **Simulated** — demonstrates the flow; live IMPS needs SBI sandbox | Production target: SBI YONO IMPS API |
 | **Aadhaar eKYC / DigiLocker** | 🟡 **Simulated** — mock flows, no live credentials | Production target: UIDAI sandbox |
@@ -113,7 +113,7 @@ curl -X POST https://iie-web-yono.vercel.app/api/ml/predict \
 
 | Layer | What's actually used |
 |-------|----------------------|
-| Framework | **Next.js 14.2.3** (App Router) |
+| Framework | **Next.js 14.2.35** (App Router) |
 | Language | **TypeScript 5.4.5** |
 | Styling | **Tailwind CSS 3.4.4** |
 | Runtime | **Node.js ≥ 18**, deployed on Vercel Edge |
@@ -139,16 +139,22 @@ curl -X POST https://iie-web-yono.vercel.app/api/ml/predict \
 ```bash
 git clone https://github.com/jyotheeswar012-max/iie-web
 cd iie-web
-npm install
+npm ci
 npm run dev
 # → http://localhost:3000
+
+# Verification
+npm run typecheck
+npm run lint
+npm test
+npm run build
 
 # To retrain the ML model:
 pip install scikit-learn numpy pandas
 python scripts/train_model.py
 ```
 
-No environment variables needed for local development — all external calls except NASA POWER are simulated.
+No environment variables needed for local development — all external calls except NASA POWER are simulated. The dashboard serves clearly labelled scenario baselines; non-drought payout scenarios and all bank/ledger integrations are demonstrations, not real settlements..
 
 ---
 

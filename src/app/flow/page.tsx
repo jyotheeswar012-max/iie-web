@@ -282,14 +282,15 @@ export default function FlowPage() {
           district:     farmer.district,
           crop:         farmer.crop,
           acreage:      farmer.acreage,
-          rainfall_mm:  farmer.rainfall,
+          demo_mode:    true,
+          rainfall_actual_mm: farmer.rainfall,
           temp_c:       farmer.temp,
         }),
       });
       if (!oRes.ok) throw new Error(`Oracle API ${oRes.status}`);
       const od = await oRes.json();
       const oracleResult: OracleResult = {
-        triggered:           od.trigger_evaluation?.triggered ?? false,
+        triggered:           od.contract_state === 'TRIGGERED',
         weighted_confidence: od.agent_quorum?.weighted_confidence ?? 0,
         quorum_met:          od.agent_quorum?.quorum_met ?? false,
         contract_state:      od.contract_state ?? 'ACTIVE',
@@ -306,7 +307,7 @@ export default function FlowPage() {
       setOracleRes(oracleResult);
       await new Promise(r => setTimeout(r, 600));
 
-      if (!oracleResult.quorum_met) {
+      if (!oracleResult.quorum_met || !oracleResult.triggered || !oracleResult.payout_amount || oracleResult.payout_amount <= 0) {
         setPhase('done');
         setStep('oracle');
         return;
@@ -329,9 +330,10 @@ export default function FlowPage() {
       });
       if (!pRes.ok) throw new Error(`Payment API ${pRes.status}`);
       const pd = await pRes.json();
-      const rrn    = pd.rrn    ?? genRRN();
-      const utr    = pd.utr    ?? genUTR();
-      const upiRef = pd.upiRef ?? genUPI();
+      if (pd.status !== 'SUCCESS' || !pd.rrn || !pd.utr || !pd.upiRef) throw new Error('Mock payment was not confirmed');
+      const rrn    = pd.rrn;
+      const utr    = pd.utr;
+      const upiRef = pd.upiRef;
       const payTs  = pd.txTimestamp ?? new Date().toISOString();
       const auditRef = pd.auditRef ?? `HLFC-${rrn.slice(0,8)}`;
       setImpsRes({ rrn, utr, upiRef, amount: oracleResult.payout_amount!, vpa: farmer.vpa, ts: payTs, auditRef });

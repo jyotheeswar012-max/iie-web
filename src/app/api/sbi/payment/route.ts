@@ -51,8 +51,9 @@ export async function POST(req: NextRequest) {
     return cors(NextResponse.json({ status: 'FAILED', error: 'Invalid JSON body' }, { status: 400 }));
   }
 
+  if (!body || typeof body !== 'object') return cors(NextResponse.json({ status: 'FAILED', error: 'Invalid request body' }, { status: 400 }));
   const { policyId, beneficiaryVpa, amount, remarks } = body;
-  if (!policyId || !beneficiaryVpa || !amount) {
+  if (typeof policyId !== 'string' || !policyId.trim() || typeof beneficiaryVpa !== 'string' || !beneficiaryVpa.includes('@') || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
     return cors(NextResponse.json(
       { status: 'FAILED', error: 'Missing required fields: policyId, beneficiaryVpa, amount' },
       { status: 400 }

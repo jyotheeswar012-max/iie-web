@@ -79,7 +79,7 @@ export default function DeckPage() {
       <div className="slide">
         <div style={{ fontSize: 11, fontWeight: 800, color: '#ef4444', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 8 }}>Slide 2 · The Problem</div>
         <h1 style={{ fontSize: 36, fontWeight: 900, marginBottom: 4 }}>150 million Indian farmers are unprotected</h1>
-        <p style={{ color: '#64748b', fontSize: 15, marginBottom: 24 }}>PMFBY exists. It just doesn't work fast enough to matter.</p>
+        <p style={{ color: '#64748b', fontSize: 15, marginBottom: 24 }}>PMFBY exists. It just doesn&apos;t work fast enough to matter.</p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {[
             { icon: '⏳', title: '47 days', sub: 'Average PMFBY claim settlement time — farmer borrows at 36% in the gap', color: '#ef4444' },
@@ -173,12 +173,12 @@ export default function DeckPage() {
             <tr><td>👤 KYC</td><td>Aadhaar eKYC already done for 100M+ YONO users</td><td>Re-KYC costs ₹180–250 per new user</td></tr>
             <tr><td>📱 Distribution</td><td>YONO Kisan — 100M+ installs, #1 banking app in India</td><td>New app download required — 85% drop-off</td></tr>
             <tr><td>💳 Payment</td><td>KCC debit — premium auto-debited, no friction</td><td>UPI redirect — payment failures at 18%</td></tr>
-            <tr><td>🏦 Market share</td><td>45% of India's agricultural lending — most farmers are SBI customers</td><td>Max 8% agri share for any private bank</td></tr>
+            <tr><td>🏦 Market share</td><td>45% of India&apos;s agricultural lending — most farmers are SBI customers</td><td>Max 8% agri share for any private bank</td></tr>
             <tr><td>⚡ Upsell loop</td><td>Payout → credit signal → KCC top-up in same session</td><td>No cross-product data access</td></tr>
           </tbody>
         </table>
         <p style={{ marginTop: 16, padding: '12px 16px', background: '#fef9c3', borderLeft: '4px solid #f59e0b', borderRadius: 4, fontSize: 13, color: '#78350f' }}>
-          <strong>Bottom line:</strong> IIE's CAC is ₹0. No other insurer in India can acquire a farmer customer for zero cost with KYC already done.
+          <strong>Bottom line:</strong> IIE&apos;s CAC is ₹0. No other insurer in India can acquire a farmer customer for zero cost with KYC already done.
         </p>
         <div className="footer">IIE · SBI GFF 2026</div>
       </div>
@@ -245,7 +245,7 @@ export default function DeckPage() {
           </tbody>
         </table>
         <p style={{ marginTop: 14, padding: '10px 14px', background: '#f0fdf4', borderLeft: '4px solid #22c55e', borderRadius: 4, fontSize: 12, color: '#166534' }}>
-          <strong>Basis risk fully disclosed</strong> — parametric insurance can pay when loss hasn't occurred and vice versa. IIE's /risk page discloses this explicitly per IRDAI guidelines.
+          <strong>Basis risk fully disclosed</strong> — parametric insurance can pay when loss hasn&apos;t occurred and vice versa. IIE&apos;s /risk page discloses this explicitly per IRDAI guidelines.
         </p>
         <div className="footer">IIE · SBI GFF 2026</div>
       </div>

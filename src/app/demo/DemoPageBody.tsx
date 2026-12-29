@@ -32,7 +32,7 @@ export default function DemoPage(){
   const [health,setHealth]   = useState<{status:string;version:string}|null>(null);
 
   const ping=useCallback(async()=>{try{const r=await fetch('/api/health');setHealth(await r.json());}catch{setHealth(null);}},[]);
-  useEffect(()=>{ping();},[ping]);
+  useEffect(()=>{ping(); return ()=>{if(timerRef.current)clearInterval(timerRef.current);};},[ping]);
   useEffect(()=>{if((step==='verify'||step==='execute')&&!policy)setStep('enroll');},[step,policy]);
   useEffect(()=>{if(step==='execute'&&!verify)setStep('verify');},[step,verify]);
 
@@ -45,15 +45,15 @@ export default function DemoPage(){
 
   const doRamesh=useCallback(async()=>{
     const f={name:'Ramesh Kumar',aadhaar_last4:'4821',district:'Barmer',state:'Rajasthan',crop:'wheat',acreage:'4.5',plan:'Smart Shield',event_type:'drought'};
-    setForm(f);setPolicy(null);setVerify(null);setExecute(null);setAudit(null);setMl(null);setTrain(null);setError('');setStep('enroll');
+    setForm(f);setShowModal(false);setPolicy(null);setVerify(null);setExecute(null);setAudit(null);setMl(null);setTrain(null);setError('');setStep('enroll');
     setLoading(true);startTimer();
     try{
       const p=await post('/api/oracle/enroll',{...f,acreage:4.5});setPolicy(p);setStep('verify');
-      const v=await post('/api/oracle/verify',{policy_id:p.policy_id,event_type:'drought',district:'Barmer',crop:'wheat',acreage:4.5});
+      const v=await post('/api/oracle/verify',{policy_id:p.policy_id,event_type:'drought',district:'Barmer',crop:'wheat',acreage:4.5,demo_mode:true});
       // null-guard: only read agent_quorum fields if they exist
       if(!v?.agent_quorum) throw new Error('Oracle verify response missing agent_quorum');
       setVerify(v);setStep('execute');
-      const x=await post('/api/contract/execute',{policy_id:p.policy_id,farmer_name:'Ramesh Kumar',payout_amount:v.payout_amount,...(forceState?{force_state:forceState}:{})});setExecute(x);setStep('audit');
+      const x=await post('/api/contract/execute',{policy_id:p.policy_id,farmer_name:'Ramesh Kumar',payout_amount:v.payout_amount,quorum_confidence:v.agent_quorum.weighted_confidence,...(forceState?{force_state:forceState}:{})});setExecute(x);setStep('audit');
       if((x.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);
       ping();
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
@@ -63,7 +63,7 @@ export default function DemoPage(){
 
   const doEnroll=async()=>{
     setLoading(true);setError('');startTimer();
-    try{const d=await post('/api/oracle/enroll',{...form,acreage:parseFloat(form.acreage)});setPolicy(d);setStep('verify');ping();}catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
+    try{const d=await post('/api/oracle/enroll',{...form,acreage:parseFloat(form.acreage)});setPolicy(d);setVerify(null);setExecute(null);setAudit(null);setMl(null);setTrain(null);setStep('verify');ping();}catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   };
   const doVerify=async()=>{
@@ -72,21 +72,21 @@ export default function DemoPage(){
       const d=await post('/api/oracle/verify',{policy_id:policy.policy_id,event_type:form.event_type,district:form.district,crop:form.crop,acreage:parseFloat(form.acreage)});
       // null-guard: ensure agent_quorum is present before storing
       if(!d?.agent_quorum) throw new Error('Oracle verify response missing agent_quorum');
-      setVerify(d);setStep('execute');
+      setVerify(d);setExecute(null);setAudit(null);setMl(null);setTrain(null);setStep('execute');
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   };
   const doExecute=async()=>{
-    if(!policy)return;setLoading(true);setError('');startTimer();
+    if(!policy||!verify)return;setLoading(true);setError('');startTimer();
     try{
-      const d=await post('/api/contract/execute',{policy_id:policy.policy_id,farmer_name:form.name,payout_amount:verify?.payout_amount,...(forceState?{force_state:forceState}:{})});setExecute(d);setStep('audit');
+      const d=await post('/api/contract/execute',{policy_id:policy.policy_id,farmer_name:form.name,payout_amount:verify?.payout_amount,quorum_confidence:verify?.agent_quorum.weighted_confidence,...(forceState?{force_state:forceState}:{})});setExecute(d);setStep('audit');
       if((d.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);ping();
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   };
   const doAudit=async()=>{
     setLoading(true);setError('');startTimer();
-    try{const r=await fetch('/api/audit/trail');setAudit(await r.json());setStep('ml');}catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
+    try{const data=policy&&verify&&execute?await post('/api/audit/trail',{policy_id:policy.policy_id,contract_state:execute.current_state,weighted_confidence:verify.agent_quorum.weighted_confidence,payout_inr:execute.payout_inr,tx_hash:execute.tx_hash}):null;if(!data||!Array.isArray(data.ledger))throw new Error('Complete the claim before generating its audit receipt');setAudit(data);setStep('audit');}catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   };
   const doML=async()=>{
@@ -111,7 +111,8 @@ export default function DemoPage(){
         log_likelihoods,total_llr:+(pred.logit??0).toFixed(3),flags:pred.flags??[],
         model:modelObj.name?`${modelObj.name} v${modelObj.version} · AUC ${modelObj.roc_auc} · F1 ${modelObj.f1_score}`:String(modelObj),
         recommendation:pred.recommendation??''});
-      const tdRaw=await fetch('/api/ml/train').then(r=>r.json()).catch(()=>null);
+      setStep('ml');
+      const tdRaw=await fetch('/api/ml/train').then(r=>r.ok?r.json():null).catch(()=>null);
       if(tdRaw){
         const gb=tdRaw.final_metrics?.GradientBoosting??{};const ds=tdRaw.dataset??{};const cm=tdRaw.confusion_matrix??null;
         setTrain({version:tdRaw.config?.best_round?`v3.0 (round ${tdRaw.config.best_round})`:'v3.0.0',
@@ -125,7 +126,7 @@ export default function DemoPage(){
   };
 
   const reset=()=>{
-    setStep('enroll');setPolicy(null);setVerify(null);setExecute(null);setAudit(null);
+    setStep('enroll');setShowModal(false);setPolicy(null);setVerify(null);setExecute(null);setAudit(null);
     setMl(null);setTrain(null);setError('');stopTimer();setForceState('');
     setForm(f=>({...f,
       name:'Farmer '+Math.floor(Math.random()*9000+1000),
@@ -154,7 +155,7 @@ export default function DemoPage(){
           {STEPS.map((s,i)=>{
             const active=step===s.id;const d=done(s.id);
             return(<div key={s.id} style={{display:'flex',alignItems:'center'}}>
-              <button onClick={()=>d?setStep(s.id):undefined} disabled={!d&&!active} aria-current={active?'step':undefined}
+              <button onClick={()=>d?setStep(s.id):undefined} disabled={loading||(!d&&!active)} aria-current={active?'step':undefined}
                 style={{display:'flex',alignItems:'center',gap:5,padding:'13px 14px',whiteSpace:'nowrap',background:'transparent',border:'none',borderBottom:active?'2px solid #34d399':d?'2px solid #4ade80':'2px solid transparent',color:active?'#34d399':d?'#4ade80':'#475569',cursor:d?'pointer':active?'default':'not-allowed',fontSize:12,fontWeight:active?700:500,fontFamily:'inherit'}}>
                 <span style={{fontSize:13}}>{d?'✅':s.icon}</span>{s.label}
               </button>
@@ -166,7 +167,7 @@ export default function DemoPage(){
           {health&&<span style={{fontSize:10,color:'#4ade80',fontWeight:700}}>🟢 {health.version}</span>}
           {loading&&<span style={{fontSize:10,color:'#34d399',fontFamily:'monospace'}}>⏱ {(elapsed/10).toFixed(1)}s</span>}
           <button onClick={()=>setHindi(h=>!h)} style={{background:hindi?'#065f46':'#1e293b',color:hindi?'#d1fae5':'#94a3b8',border:'1px solid #334155',borderRadius:7,padding:'5px 9px',fontSize:11,fontWeight:700}}>{hindi?'EN':'हि'}</button>
-          <button onClick={reset} style={{background:'#0f766e',color:'#fff',border:'none',borderRadius:7,padding:'5px 13px',fontSize:11,fontWeight:700}}>+ New</button>
+          <button onClick={reset} disabled={loading} style={{background:'#0f766e',color:'#fff',border:'none',borderRadius:7,padding:'5px 13px',fontSize:11,fontWeight:700}}>+ New</button>
         </div>
       </div>
 
@@ -174,7 +175,7 @@ export default function DemoPage(){
       <div style={{background:'linear-gradient(135deg,#064e3b,#0c4a6e)',borderBottom:'1px solid #065f46',padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
         <div>
           <div style={{color:'#d1fae5',fontWeight:800,fontSize:14}}>{hindi?'⚡ एक क्लिक डेमो — रमेश कुमार, बाड़मेर':'⚡ One-click Demo — Enroll Ramesh Kumar in Barmer'}</div>
-          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Enroll → Oracle quorum → FSM path → ML metrics in one shot.'}</div>
+          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Fixed demo scenario: enrollment → oracle quorum → simulated settlement.'}</div>
         </div>
         <button onClick={doRamesh} disabled={loading}
           style={{background:loading?'#374151':'#ecfdf5',color:loading?'#9ca3af':'#065f46',border:'none',borderRadius:10,padding:'10px 22px',fontSize:13,fontWeight:800,display:'flex',alignItems:'center',gap:8,boxShadow:'0 4px 20px #00000066',flexShrink:0}}>
@@ -211,7 +212,7 @@ export default function DemoPage(){
                 </div>
                 <div style={{background:forceState==='FRAUD_REVIEW'?'#1c0a00':forceState==='REJECTED'?'#2d0a0a':'#052e16',border:`1px solid ${forceState==='FRAUD_REVIEW'?'#9a3412':forceState==='REJECTED'?'#7f1d1d':'#166634'}`,borderRadius:10,padding:'12px 14px'}}>
                   <div style={{fontSize:10,color:forceState==='FRAUD_REVIEW'?'#f97316':forceState==='REJECTED'?'#f87171':'#4ade80',fontWeight:700,marginBottom:5}}>📊 DEMO MODE</div>
-                  <div style={{fontSize:12,color:'#94a3b8'}}>{forceState==='FRAUD_REVIEW'?'Shows orange review path before final settlement.':forceState==='REJECTED'?'Shows failed transition and claim rejection path.':'Shows standard TRIGGERED → EXECUTED payout flow.'}</div>
+                  <div style={{fontSize:12,color:'#94a3b8'}}>{forceState==='FRAUD_REVIEW'?'Shows an unresolved review — no payout until cleared.':forceState==='REJECTED'?'Shows failed transition and claim rejection path.':'Shows standard TRIGGERED → EXECUTED payout flow.'}</div>
                 </div>
               </Card>
             </div>
@@ -243,7 +244,7 @@ export default function DemoPage(){
                 <h2 style={{fontSize:12,fontWeight:700,marginBottom:10,color:'#e2e8f0'}}>{hindi?'घटना का प्रकार':'Event Type'}</h2>
                 <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
                   {EVENTS.map(ev=>(
-                    <button key={ev} onClick={()=>setForm(f=>({...f,event_type:ev}))} aria-pressed={form.event_type===ev}
+                    <button key={ev} onClick={()=>{setForm(f=>({...f,event_type:ev}));setVerify(null);setExecute(null);setAudit(null);setMl(null);setTrain(null);}} disabled={loading} aria-pressed={form.event_type===ev}
                       style={{border:`2px solid ${form.event_type===ev?EV_COL[ev]:'#1e293b'}`,background:form.event_type===ev?`${EV_COL[ev]}18`:'#0f172a',borderRadius:10,padding:'10px 6px',color:'#e2e8f0'}}>
                       <div style={{fontSize:20,marginBottom:3}}>{EV_ICO[ev]}</div>
                       <div style={{fontSize:11,fontWeight:700,color:form.event_type===ev?EV_COL[ev]:'#94a3b8',textTransform:'capitalize'}}>{ev}</div>
@@ -319,7 +320,7 @@ export default function DemoPage(){
               <Card className="fi cel"
                 style={{background:execute.current_state==='FRAUD_REVIEW'?'#1c0a00':execute.current_state==='REJECTED'?'#2d0a0a':'#052e16',border:`1px solid ${execute.current_state==='FRAUD_REVIEW'?'#9a3412':execute.current_state==='REJECTED'?'#7f1d1d':'#166534'}`,marginTop:12,marginBottom:12,animation:execute.current_state==='FRAUD_REVIEW'?'fraudPulse 1.2s ease-in-out infinite':undefined}}>
                 <div style={{fontSize:14,fontWeight:800,color:STATE_COL[(execute.current_state||'EXECUTED') as CState],marginBottom:12}}>
-                  {execute.current_state==='FRAUD_REVIEW'?'🕵️ Claim diverted to FRAUD_REVIEW':execute.current_state==='REJECTED'?'❌ Claim rejected by FSM':'✅ Payout Executed On-Chain + IMPS Credited'}
+                  {execute.current_state==='FRAUD_REVIEW'?'🕵️ Claim diverted to FRAUD_REVIEW':execute.current_state==='REJECTED'?'❌ Claim rejected by FSM':'✅ Simulated contract execution and IMPS credit'}
                 </div>
                 <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:7,marginBottom:12}} className="g3">
                   {([['Payout','₹'+execute.payout_inr.toLocaleString(),'#4ade80'],['Method',execute.method,'#38bdf8'],['Farmer',execute.farmer,'#e2e8f0'],['UPI Ref',execute.upi_ref,'#a78bfa'],['RRN',execute.rrn,'#34d399'],['Block',String(execute.block_number),'#fbbf24']] as [string,string,string][]).map(([k,v,c])=>(
@@ -357,7 +358,7 @@ export default function DemoPage(){
         {step==='audit'&&(
           <div className="fi">
             <h1 style={{fontSize:20,fontWeight:800,marginBottom:3,color:'#f1f5f9'}}>{hindi?'🔗 SHA-256 ऑडिट शृंखला':'🔗 Step 4 — Tamper-Evident Audit Chain'}</h1>
-            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'प्रत्येक प्रविष्टि पिछले SHA-256 हैश से जुड़ी':'SHA-256 chained — any mutation is instantly detectable.'}</p>
+            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'प्रत्येक प्रविष्टि पिछले SHA-256 हैश से जुड़ी':'SHA-256 receipt for this simulated claim; no persistent blockchain or bank transaction.'}</p>
             {audit&&(
               <Card style={{marginBottom:12}}>
                 <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,flexWrap:'wrap',gap:8}}>
@@ -376,7 +377,7 @@ export default function DemoPage(){
                         <span style={{fontSize:9,color:'#475569'}}>{entry.ts.slice(0,19).replace('T',' ')} UTC</span>
                       </div>
                       <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
-                        <div><span style={{fontSize:9,color:'#475569'}}>HASH </span><Chip h={entry.hash} /></div>
+                        <div><span style={{fontSize:9,color:'#475569'}}>HASH </span><Chip h={entry.this_hash} /></div>
                         <div><span style={{fontSize:9,color:'#475569'}}>PREV </span><Chip h={entry.prev_hash} /></div>
                       </div>
                     </div>
@@ -405,7 +406,7 @@ export default function DemoPage(){
         {step==='ml'&&(
           <div className="fi">
             <h1 style={{fontSize:20,fontWeight:800,marginBottom:3,color:'#f1f5f9'}}>{hindi?'🤖 जोखिम मॉडल':'🤖 Step 5 — ML Risk Model'}</h1>
-            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'GradientBoosting · log-likelihood · feature importance':'GradientBoosting · log-likelihood ratios · SHAP-style feature importance.'}</p>
+            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'GradientBoosting · log-likelihood · feature importance':'Logistic regression inference and SHAP contributions; illustrative training comparison.'}</p>
             {!ml&&(
               <div style={{textAlign:'center',padding:40}}>
                 <button onClick={doML} disabled={loading} style={{background:loading?'#1e293b':'linear-gradient(135deg,#0c4a6e,#0369a1)',color:loading?'#475569':'#bae6fd',border:'none',borderRadius:10,padding:'11px 26px',fontSize:13,fontWeight:700,display:'inline-flex',alignItems:'center',gap:8}}>

@@ -3,6 +3,7 @@ import './globals.css';
 import { TopNav } from '@/components/TopNav';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://iie-web-yono.vercel.app'),
   title: 'YONO-Oracle IIE | SBI Intelligent Insurance Engine',
   description:
     'India’s first fully autonomous parametric crop insurance engine. Oracle-verified, AI-quorum-governed, blockchain-audited, IMPS-settled in <3s.',

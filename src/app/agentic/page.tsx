@@ -536,7 +536,7 @@ function GFFCallout() {
 
             <div style={{ fontSize: 32, marginBottom: 10 }}>{p.icon}</div>
             <div style={{ fontWeight: 900, fontSize: 15, color: p.color, marginBottom: 5 }}>{p.title}</div>
-            <div style={{ fontSize: 11, color: C.sub, marginBottom: 14, lineHeight: 1.5, fontStyle: 'italic' }}>"{p.tagline}"</div>
+            <div style={{ fontSize: 11, color: C.sub, marginBottom: 14, lineHeight: 1.5, fontStyle: 'italic' }}>&quot;{p.tagline}&quot;</div>
 
             <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {p.points.map((pt, j) => (
@@ -574,7 +574,7 @@ export default function AgenticPage() {
             Agentic Risk Intelligence
           </h1>
           <p style={{ margin: '0 0 22px', color: C.sub, maxWidth: 780, fontSize: 14, lineHeight: 1.75 }}>
-            IIE doesn't wait for a farmer to file a claim. Four AI agents monitor satellite, weather, thermal, and soil data 24 × 7. When a quorum of ≥ 75% confidence is reached, the smart contract executes and IMPS payout fires — automatically, in under 3 seconds.
+            IIE doesn&apos;t wait for a farmer to file a claim. Four AI agents monitor satellite, weather, thermal, and soil data 24 × 7. When a quorum of ≥ 75% confidence is reached, the smart contract executes and IMPS payout fires — automatically, in under 3 seconds.
           </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             {[

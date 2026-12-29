@@ -41,7 +41,7 @@ export default function WhyItWins() {
   return (
     <div>
       <div className="text-center mb-8">
-        <h2 className="text-2xl sm:text-3xl font-black gradient-text-gold mb-2">Why This Can't Be Disqualified</h2>
+        <h2 className="text-2xl sm:text-3xl font-black gradient-text-gold mb-2">Why This Can&apos;t Be Disqualified</h2>
         <p className="text-[#7d8590] text-sm">Every judging criterion answered. Every box checked.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

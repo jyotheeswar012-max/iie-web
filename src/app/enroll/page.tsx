@@ -196,7 +196,7 @@ function Step2({ onNext, onBack }: { onNext: (policy: typeof POLICIES[0]) => voi
             </div>
             {selected === p.id && (
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${BORDER}` }}>
-                <div style={{ fontSize: 11, color: MUTED, marginBottom: 8 }}>Cover: <b style={{ color: WHITE }}>{p.cover}</b> · What's included:</div>
+                <div style={{ fontSize: 11, color: MUTED, marginBottom: 8 }}>Cover: <b style={{ color: WHITE }}>{p.cover}</b> · What&apos;s included:</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                   {p.features.map(f => (
                     <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: MUTED }}>

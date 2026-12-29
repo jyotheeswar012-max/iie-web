@@ -338,12 +338,12 @@ function useSpeech() {
   const [muted, setMutedState] = useState(false);
 
   const cancel = useCallback(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
   }, []);
 
   const speak = useCallback((text: string) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
     if (mutedRef.current) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);

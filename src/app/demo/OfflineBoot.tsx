@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 /**
  * Invisible component — mounts inside a Suspense boundary in DemoPage.
@@ -10,8 +10,10 @@ import { useEffect } from 'react';
  */
 export default function OfflineBoot({ onOffline }: { onOffline: () => void }) {
   const searchParams = useSearchParams();
+  const started = useRef(false);
   useEffect(() => {
-    if (searchParams.get('offline') === '1') {
+    if (!started.current && searchParams.get('offline') === '1') {
+      started.current = true;
       onOffline();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

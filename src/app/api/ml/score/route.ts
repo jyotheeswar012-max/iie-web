@@ -5,4 +5,5 @@
  * Both URLs are identical in behaviour; /api/ml/score is the
  * judge-facing endpoint, /api/ml/predict is the legacy alias.
  */
-export { GET, POST, OPTIONS, runtime } from '../predict/route';
+export const runtime = 'edge';
+export { GET, POST, OPTIONS } from '../predict/route';

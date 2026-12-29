@@ -50,7 +50,9 @@ export async function OPTIONS() { return cors(new NextResponse(null, { status: 2
 
 export async function GET(req: NextRequest) {
   const district = new URL(req.url).searchParams.get('district') ?? 'Barmer';
-  const coords = DISTRICT_COORDS[district] ?? DISTRICT_COORDS['Barmer'];
+  const districtKey = Object.keys(DISTRICT_COORDS).find(key => key.toLowerCase() === district.toLowerCase());
+  if (!districtKey) return cors(NextResponse.json({ error: 'Unsupported weather district' }, { status: 400 }));
+  const coords = DISTRICT_COORDS[districtKey];
 
   // Date range: last 7 days
   const now   = new Date();
@@ -71,7 +73,7 @@ export async function GET(req: NextRequest) {
   try {
     const resp = await fetch(powerUrl, {
       headers: { 'Accept': 'application/json' },
-      // Vercel edge allows outbound fetch
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!resp.ok) throw new Error(`NASA POWER returned HTTP ${resp.status}`);
@@ -80,8 +82,8 @@ export async function GET(req: NextRequest) {
     const daily: Record<string, number> =
       data?.properties?.parameter?.PRECTOTCORR ?? {};
 
-    const values = Object.values(daily).filter((v: number) => v >= 0);
-    if (values.length === 0) throw new Error('No valid precipitation values in NASA POWER response');
+    const values = Object.values(daily).filter((v: number) => Number.isFinite(v) && v >= 0);
+    if (values.length !== 7) throw new Error('NASA POWER did not return seven valid daily observations');
 
     const last_7d_rainfall_mm   = +values.reduce((a: number, b: number) => a + b, 0).toFixed(1);
     const historical_normal_mm  = coords.normal_7d_mm;
@@ -117,7 +119,7 @@ export async function GET(req: NextRequest) {
 
   } catch (err) {
     // Graceful fallback with clear labelling
-    const fallback_mm          = +(Math.random() * 15 + 2).toFixed(1);
+    const fallback_mm          = coords.normal_7d_mm;
     const historical_normal_mm = coords.normal_7d_mm;
     const deviation_pct        = +((fallback_mm - historical_normal_mm) / historical_normal_mm * 100).toFixed(1);
     const triggered            = deviation_pct <= DROUGHT_TRIGGER_PCT;

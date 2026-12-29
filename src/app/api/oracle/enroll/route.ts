@@ -19,11 +19,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, aadhaar_last4, district, state, crop, acreage, plan = 'Smart Shield' } = body;
-    if (!name || !aadhaar_last4 || !district || !state || !crop || !acreage) {
+    if (![name, district, state, crop].every(v => typeof v === 'string' && v.trim()) || typeof aadhaar_last4 !== 'string' || !/^\d{4}$/.test(aadhaar_last4)) {
       return cors(NextResponse.json({ error: 'Missing required fields: name, aadhaar_last4, district, state, crop, acreage' }, { status: 400 }));
     }
     const cfg = PLAN_CONFIG[plan] || PLAN_CONFIG['Smart Shield'];
-    const acres = parseFloat(String(acreage));
+    const acres = typeof acreage === 'number' || typeof acreage === 'string' ? Number(acreage) : NaN;
+    if (!Number.isFinite(acres) || acres <= 0 || !Object.hasOwn(PLAN_CONFIG, plan)) {
+      return cors(NextResponse.json({ error: 'Acreage must be positive and plan must be valid' }, { status: 400 }));
+    }
     const raw_premium = Math.round(cfg.base_premium * (acres / 4));
     const subsidy = Math.round(raw_premium * 0.30);
     const net_premium = raw_premium - subsidy;
