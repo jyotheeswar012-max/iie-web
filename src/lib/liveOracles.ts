@@ -81,9 +81,39 @@ async function vegetation(d:{lat:number;lon:number},now:Date,fetcher:typeof fetc
     throw new Error('Satellite composite did not pass pixel quality checks');
   }catch(e){return missing('NDVI index',modisProvider,datesUrl,message(e));}
 }
+/** Independent satellite fallback: cloud-screened Sentinel-2 surface reflectance at the district centroid.
+ * Uses Planetary Computer's public STAC and pixel-value API, without a user token. */
+async function sentinelVegetation(d:{lat:number;lon:number},now:Date,fetcher:typeof fetch):Promise<Reading>{
+  const provider='Copernicus Sentinel-2 L2A via Microsoft Planetary Computer';
+  const catalog=url('https://planetarycomputer.microsoft.com/api/stac/v1/search',{collections:'sentinel-2-l2a',bbox:`${d.lon-0.001},${d.lat-0.001},${d.lon+0.001},${d.lat+0.001}`,datetime:`${iso(shift(now,-45))}T00:00:00Z/${iso(now)}T23:59:59Z`,limit:12,sortby:'-properties.datetime'});
+  try{
+    const data=await getJson(catalog,fetcher);
+    const candidates=(data.features??[]).filter((x:{id?:string;properties?:Record<string,unknown>;assets?:Record<string,unknown>})=>typeof x.id==='string'&&x.properties&&typeof x.properties.datetime==='string'&&Date.parse(x.properties.datetime)>=now.getTime()-46*day&&Date.parse(x.properties.datetime)<=now.getTime()&&x.assets?.B04&&x.assets?.B08&&x.assets?.SCL).sort((a:{properties:{datetime:string}},b:{properties:{datetime:string}})=>b.properties.datetime.localeCompare(a.properties.datetime)).slice(0,3);
+    const tries=await Promise.all(candidates.map(async(item:{id:string;properties:{datetime:string};assets:Record<string,{['raster:bands']?:Array<{scale?:number;offset?:number}>}>})=>{
+      const point=new URL(`https://planetarycomputer.microsoft.com/api/data/v1/item/point/${d.lon},${d.lat}`);
+      point.searchParams.set('collection','sentinel-2-l2a');point.searchParams.set('item',item.id);
+      point.searchParams.set('assets','B04,B08,SCL');
+      try{
+        const pixel=await getJson(point.toString(),fetcher);
+        if(!Array.isArray(pixel.values)||pixel.values.length!==3)return null;
+        const names=Array.isArray(pixel.band_names)&&pixel.band_names.length===3?pixel.band_names:['B04','B08','SCL'];
+        const get=(name:string)=>{const i=names.findIndex((b:unknown)=>typeof b==='string'&&(b===name||b.startsWith(name+'_')||b.startsWith(name+':')));const v=pixel.values[i];return Array.isArray(v)&&v.length===1?v[0]:v;};
+        const red=get('B04'),nir=get('B08'),scene=get('SCL');
+        if(!finite(red)||!finite(nir)||!finite(scene)||![4,5].includes(scene))return null;
+        const reflectance=(v:number,band:string)=>{const meta=item.assets[band]?.['raster:bands']?.[0];if(finite(meta?.scale))return v*meta.scale+(finite(meta.offset)?meta.offset:0);return null;};
+        const r=reflectance(red,'B04'),n=reflectance(nir,'B08');
+        if(r===null||n===null||r<0||n<0||r>1.5||n>1.5||r+n<=0)return null;
+        return live(round((n-r)/(n+r),3),'NDVI index',provider,item.properties.datetime,point.toString(),'Sentinel-2 surface reflectance (one centroid pixel), scene classification verified as vegetation or bare ground');
+      }catch{return null;}
+    }));
+    const good=tries.find((x:Reading|null):x is Reading=>x!==null);if(good)return good;
+    return missing('NDVI index',provider,catalog,'No recent cloud-screened, calibrated satellite pixel');
+  }catch(e){return missing('NDVI index',provider,catalog,message(e));}
+}
 export async function fetchLiveSnapshot(district:string,fetcher:typeof fetch=fetch,now=new Date()):Promise<Snapshot>{
   const key=resolveDistrict(district);if(!key)throw new Error('Unsupported district');const d=LIVE_DISTRICTS[key];
-  const [w,rain,ndvi]=await Promise.all([weather(d,now,fetcher),nasaRain(d,now,fetcher),vegetation(d,now,fetcher)]);
+  const [w,rain,modis,sentinel]=await Promise.all([weather(d,now,fetcher),nasaRain(d,now,fetcher),vegetation(d,now,fetcher),sentinelVegetation(d,now,fetcher)]);
+  const ndvi=modis.source==='live'?modis:sentinel.source==='live'?sentinel:{...modis,note:`MODIS: ${modis.note}; Sentinel-2: ${sentinel.note}`};
   // Prefer the matching recent period; NASA is an explicit alternative if weather rain is missing.
   const rainfall=rain.source==='live'&&(!w.rainfall_mm.observedAt||rain.observedAt===w.rainfall_mm.observedAt)?rain:w.rainfall_mm.source==='live'?w.rainfall_mm:rain;
   return {district:key,state:d.state,coordinates:{lat:d.lat,lon:d.lon},fetchedAt:now.toISOString(),readings:{rainfall_mm:rainfall,temp_c:w.temp_c,soil_moisture:w.soil_moisture,ndvi},wind:w.wind};

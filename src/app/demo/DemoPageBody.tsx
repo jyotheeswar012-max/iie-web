@@ -170,7 +170,7 @@ export default function DemoPage(){
 
         <section className="simple-demo-panel">
           {!verify || loading ? <>
-            <div className="simple-demo-farmer"><span className="iie-feature-icon"><CloudSun size={25}/></span><div><h2>{hindi?'रमेश की गेहूँ की फसल':'Ramesh’s wheat farm'}</h2><p>{hindi?'बाड़मेर, राजस्थान · नमूना खेत':`${form.district} · Sample farmer`}</p></div></div>
+            <div className="simple-demo-farmer"><span className="iie-feature-icon"><CloudSun size={25}/></span><div><h2>{hindi?'रमेश की गेहूँ की फसल':'Sample wheat farm'}</h2><p>{hindi?'बाड़मेर, राजस्थान · नमूना खेत':`${form.district} · Sample farmer`}</p></div></div>
             <p className="simple-demo-intro">{hindi?'कम बारिश से फसल को नुकसान का खतरा है। देखें कि बीमा कैसे मदद करता है।':'Choose a district and weather event. The decision uses live sources, never a preset outcome.'}</p>
             <label className="simple-demo-label" htmlFor="live-claim-district">{hindi?'ज़िला चुनें':'Select district'}</label>
             <select id="live-claim-district" className="simple-demo-select" value={form.district} disabled={loading} onChange={e=>setForm(f=>({...f,district:e.target.value}))}>{DISTRICTS.map(d=><option key={d}>{d}</option>)}</select>
@@ -182,7 +182,7 @@ export default function DemoPage(){
             <h2>{quickTitle}</h2>
             <div className="simple-result-amount">₹{(quickApproved?(execute?.payout_inr??0):0).toLocaleString('en-IN')}</div>
             <p>{hindi?'नमूना भुगतान':'Simulated payout'}</p>
-            <p className="simple-result-message">{outcomeText}</p><p>{verify?.agent_quorum.available_count??0}/4 sources available · {verify?.agent_quorum.yes_count??0}/4 YES votes</p><div className="simple-risk-values">{Object.entries(verify?.oracle_inputs??{}).map(([key,v])=><div key={key}><span>{key.replace(/_/g,' ')}</span><strong>{v.value===null?'Unavailable':`${v.value} ${v.unit}`}</strong><small>{v.provider} · {v.observedAt??'No reading'}</small></div>)}</div>
+            <p className="simple-result-message">{outcomeText}</p><p>{verify?.agent_quorum.available_count??0}/4 readings available · {verify?.agent_quorum.yes_count??0}/4 YES votes</p><div className="simple-risk-values">{Object.entries(verify?.oracle_inputs??{}).map(([key,v])=><div key={key}><span>{key.replace(/_/g,' ')}</span><strong>{v.value===null?'Unavailable':`${v.value} ${v.unit}`}</strong><small>{v.provider} · {v.observedAt??'No reading'}</small></div>)}</div>
             <div className="simple-result-actions"><button type="button" className="iie-btn primary" onClick={reset} disabled={loading}>{hindi?'फिर से देखें':'Try another example'}</button>
             <button type="button" className="simple-outline" onClick={()=>{setStep('verify');setAdvanced(true);}} disabled={loading}>{hindi?'विस्तृत परिणाम':'View detailed results'} <ArrowRight size={15}/></button></div>
           </div>}
@@ -228,7 +228,7 @@ export default function DemoPage(){
       <div className="iie-demo-banner" style={{background:'linear-gradient(135deg,#1c412c,#163b30)',borderBottom:'1px solid #065f46',padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
         <div>
           <div style={{color:'#d1fae5',fontWeight:800,fontSize:14}}>{hindi?'⚡ एक क्लिक डेमो — रमेश कुमार, बाड़मेर':'⚡ One-click Demo — Enroll Ramesh Kumar in Barmer'}</div>
-          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Sample enrollment → oracle quorum → selected contract outcome.'}</div>
+          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Sample enrollment → oracle quorum → live-source decision.'}</div>
         </div>
         <button onClick={doRamesh} disabled={loading}
           style={{background:loading?'#374151':'#ecfdf5',color:loading?'#9ca3af':'#065f46',border:'none',borderRadius:10,padding:'10px 22px',fontSize:13,fontWeight:800,display:'flex',alignItems:'center',gap:8,boxShadow:'0 4px 20px #00000066',flexShrink:0}}>
@@ -288,7 +288,7 @@ export default function DemoPage(){
         {step==='verify'&&policy&&(
           <div className="fi">
             <h1 style={{fontSize:20,fontWeight:800,marginBottom:3,color:'#f1f5f9'}}>{hindi?'🛰️ ओरेकल + AI कोरम':'🛰️ Step 2 — Oracle + AI Quorum'}</h1>
-            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'4 स्रोत · 4 विशेषज्ञ एजेंट · ≥75% भार विश्वास':'4 independent sources · 4 specialist agents · ≥75% weighted confidence required.'}</p>
+            <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'4 स्रोत · 4 विशेषज्ञ एजेंट · ≥75% भार विश्वास':'Four sourced readings · four rule-based votes · all readings required.'}</p>
             <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginBottom:12}} className="g2">
               <Card style={{background:'#052e16',border:'1px solid #166534'}}>
                 <div style={{fontSize:10,color:'#4ade80',fontWeight:700,marginBottom:7}}>✅ POLICY ISSUED</div>
