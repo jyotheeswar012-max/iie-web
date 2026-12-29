@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 export default function DemoError({
@@ -116,7 +117,7 @@ export default function DemoError({
             ↺ Reload Demo
           </a>
 
-          <a
+          <Link
             href="/"
             style={{
               background: 'rgba(255,255,255,0.04)',
@@ -130,7 +131,7 @@ export default function DemoError({
             }}
           >
             ← Home
-          </a>
+          </Link>
         </div>
 
       </div>

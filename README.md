@@ -1,14 +1,14 @@
 # 🌾 AgroShield IIE — Invisible Insurance Engine for YONO Kisan
 
 [![Live](https://img.shields.io/badge/Vercel-Live-brightgreen?logo=vercel)](https://iie-web-yono.vercel.app)
-[![Next.js](https://img.shields.io/badge/Next.js-14.2.35-black?logo=nextdotjs)](https://nextjs.org)
+[![Next.js](https://img.shields.io/badge/Next.js-15.5.31-black?logo=nextdotjs)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4.5-3178c6?logo=typescript)](https://www.typescriptlang.org)
 [![Tailwind](https://img.shields.io/badge/Tailwind-3.4.4-06b6d4?logo=tailwindcss)](https://tailwindcss.com)
 [![Pitch Deck](https://img.shields.io/badge/Pitch%20Deck-PDF-F68B1F?logo=adobeacrobatreader)](https://github.com/jyotheeswar012-max/iie-web/blob/main/pitch-deck.pdf)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-22c55e?logo=github)](https://github.com/jyotheeswar012-max/iie-web/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-> **SBI Global Fintech Fest 2026** · A Next.js 14 parametric crop insurance prototype built for SBI's YONO Kisan platform — demonstrating zero-paperwork enrollment, 4-oracle quorum logic, and sub-3-second IMPS payout flows.
+> **SBI Global Fintech Fest 2026** · A Next.js 15 parametric crop insurance prototype built for SBI's YONO Kisan platform — demonstrating zero-paperwork enrollment, 4-oracle quorum logic, and sub-3-second IMPS payout flows.
 
 ---
 
@@ -113,10 +113,10 @@ curl -X POST https://iie-web-yono.vercel.app/api/ml/predict \
 
 | Layer | What's actually used |
 |-------|----------------------|
-| Framework | **Next.js 14.2.35** (App Router) |
+| Framework | **Next.js 15.5.31** (App Router) |
 | Language | **TypeScript 5.4.5** |
 | Styling | **Tailwind CSS 3.4.4** |
-| Runtime | **Node.js ≥ 18**, deployed on Vercel Edge |
+| Runtime | **Node.js ≥ 22**, deployed on Vercel Edge |
 | ML inference | **TypeScript** — dot-product on `model_weights.json` (no Python at runtime) |
 | ML training | **scikit-learn + numpy** — `scripts/train_model.py` (offline, not on Vercel) |
 | Blockchain | **SHA-256 TypeScript FSM** — Fabric-ready design, not yet on-chain |
@@ -144,6 +144,7 @@ npm run dev
 # → http://localhost:3000
 
 # Verification
+npm run audit
 npm run typecheck
 npm run lint
 npm test

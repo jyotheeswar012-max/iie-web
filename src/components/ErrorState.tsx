@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 interface Props {
   title?: string;
@@ -37,9 +38,9 @@ export function ErrorState({ title = 'Failed to load', message, onRetry, compact
             🔄 Retry
           </button>
         )}
-        <a href="/" style={{ background:'rgba(255,255,255,0.05)', border:'1px solid #1e293b',
+        <Link href="/" style={{ background:'rgba(255,255,255,0.05)', border:'1px solid #1e293b',
           color:'#94a3b8', borderRadius:9, padding:'9px 18px', fontSize:12,
-          fontWeight:700, textDecoration:'none' }}>← Home</a>
+          fontWeight:700, textDecoration:'none' }}>← Home</Link>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 
 // ─── Types ────────────────────────────────────────────────────────
@@ -423,7 +424,7 @@ export default function AgentsPage() {
         display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8,
         position:'sticky', top:0, zIndex:50 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-          <a href="/" style={{ color:'#475569', textDecoration:'none', fontSize:12 }}>{'\u2190'} Home</a>
+          <Link href="/" style={{ color:'#475569', textDecoration:'none', fontSize:12 }}>{'\u2190'} Home</Link>
           <span style={{ color:'#1e293b' }}>|</span>
           <span style={{ fontSize:14, fontWeight:800, color:'#e2e8f0' }}>{'\u{1F916}'} {hindi ? '\u092E\u0932\u094D\u091F\u093F-\u090F\u091C\u0947\u0902\u091F \u0913\u0930\u094D\u0915\u0947\u0938\u094D\u091F\u094D\u0930\u0947\u091F\u0930' : 'Multi-Agent Orchestrator'}</span>
         </div>
