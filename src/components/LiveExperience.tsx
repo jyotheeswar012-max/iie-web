@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CloudRain, ThermometerSun, Droplets, Sprout, Wind, MapPin, RefreshCw, ShieldCheck, AlertTriangle, ExternalLink, Check, X, Clock, Download, FileCheck2, Layers, ChevronDown, Info } from 'lucide-react';
+import { BarChart, Bar, LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { DistrictCompare } from '@/components/DistrictCompare';
+import { FieldLocation } from '@/components/FieldLocation';
+import { ArrowRight, CloudRain, ThermometerSun, Droplets, Sprout, Wind, MapPin, RefreshCw, ShieldCheck, AlertTriangle, ExternalLink, Check, X, Clock, Download, FileCheck2, Layers, ChevronDown, Info, Satellite } from 'lucide-react';
 import { LIVE_DISTRICTS, PERILS, type Snapshot, type Reading, type Peril, type evaluateLiveQuorum } from '@/lib/liveOracles';
 
 const SIGNALS = [
@@ -30,18 +33,24 @@ function SignalCard({reading,signal,vote}:{reading:Reading;signal:typeof SIGNALS
     <div className="ag-signal-head"><span className={'ag-signal-icon '+signal.key}><Icon size={23}/></span><span className={'ag-status '+(reading.source==='live'?'good':'warn')}><i/>{reading.source==='live'?'Available':'Unavailable'}</span></div>
     <h3>{signal.name}</h3><p>{signal.description}</p>
     <div className="ag-reading"><strong>{fmt(reading)}</strong><span>{reading.unit}</span></div>
+    {reading.source==='live'&&reading.value!==null&&signal.key==='ndvi'&&<div className="v6-reading-scale" aria-label="NDVI scale from minus one to one"><div><i style={{left:Math.max(0,Math.min(100,(reading.value+1)*50))+'%'}}/></div><span><small>−1</small><small>+1</small></span></div>}
+    {reading.source==='live'&&reading.value!==null&&signal.key==='soil_moisture'&&<div className="v6-reading-scale moisture" aria-label="Soil moisture volume percentage"><div><i style={{left:Math.max(0,Math.min(100,reading.value))+'%'}}/></div><span><small>0%</small><small>100%</small></span></div>}
     <div className="ag-source"><span>{reading.provider}</span><small>{formatDate(reading.observedAt)}</small></div>
     {vote&&<div className={'ag-vote '+(reading.value===null?'hold':vote.yes?'yes':'no')}>{reading.value===null?<Clock size={16}/>:vote.yes?<Check size={16}/>:<X size={16}/>}<span><b>{reading.value===null?'Missing input':vote.yes?'Rule matched':'Rule not matched'}</b><small>{vote.rule}</small></span></div>}
     <details className="ag-details"><summary>Reading details <ChevronDown size={15}/></summary><p>{reading.note}</p><SourceLink reading={reading}/></details>
   </article>;
 }
 function DailyChart({snapshot}:{snapshot:Snapshot}){
-  const rows=snapshot.daily??[];
-  const max=Math.max(1,...rows.map(r=>r.rain??0));
-  return <section className="ag-panel ag-chart"><div className="ag-section-title"><div><h2>Past 7 days</h2><p>Daily model estimates · Open-Meteo</p></div><CloudRain size={22}/></div>
-    {!rows.length?<div className="ag-empty-small">Daily readings are currently unavailable.</div>:<div className="ag-chart-area">
-      {rows.map(row=><div key={row.date} className="ag-chart-col"><span className="ag-chart-value">{row.rain===null?'—':row.rain+' mm'}</span><div className="ag-chart-track" aria-hidden="true"><div className={row.rain===null?'missing':''} style={{height:row.rain===null?'0%':Math.max(2,row.rain/max*100)+'%'}}/></div><strong>{row.date.slice(8)}/{row.date.slice(5,7)}</strong><small>{row.temperature===null?'—':row.temperature+'°C'}</small></div>)}
-    </div>}
+  const [metric,setMetric]=useState<'rain'|'temperature'>('rain');
+  const rows=(snapshot.daily??[]).map(row=>({...row,label:row.date.slice(8)+'/'+row.date.slice(5,7)}));
+  const common={data:rows,margin:{left:-17,right:16,bottom:3,top:14}};
+  const label=metric==='rain'?'Rainfall':'Temperature',unit=metric==='rain'?' mm':' °C';
+  const tooltip=(value:number|string)=>[String(value)+unit,label];
+  return <section className="ag-panel ag-chart"><div className="ag-section-title"><div><h2>Weather timeline</h2><p>Last 7 completed days · Open-Meteo</p></div><CloudRain size={23}/></div>
+    <div className="v6-chart-toggle" aria-label="Choose chart metric">{(['rain','temperature'] as const).map(m=><button key={m} type="button" aria-pressed={metric===m} className={metric===m?'selected':''} onClick={()=>setMetric(m)}>{m==='rain'?<CloudRain size={15}/>:<ThermometerSun size={15}/>} {m==='rain'?'Rainfall':'Temperature'}</button>)}</div>
+    {!rows.length?<div className="ag-empty-small">Daily readings are currently unavailable.</div>:<><div className="v6-chart-plot">
+      <ResponsiveContainer width="100%" height={245}>{metric==='rain'?<BarChart {...common}><CartesianGrid stroke="#e7e8df" strokeDasharray="3 4" vertical={false}/><XAxis dataKey="label" tick={{fill:'#677265',fontSize:11}} axisLine={false} tickLine={false}/><YAxis domain={[0,'auto']} allowDecimals tick={{fill:'#677265',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip formatter={tooltip} cursor={{fill:'#e7eee4'}} contentStyle={{border:'1px solid #dce4d7',borderRadius:10}}/><Bar dataKey="rain" fill="#4d906d" radius={[5,5,0,0]} barSize={29}/></BarChart>:<LineChart {...common}><CartesianGrid stroke="#e7e8df" strokeDasharray="3 4" vertical={false}/><XAxis dataKey="label" tick={{fill:'#677265',fontSize:11}} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} allowDecimals tick={{fill:'#677265',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip formatter={tooltip} contentStyle={{border:'1px solid #dce4d7',borderRadius:10}}/><Line dataKey="temperature" type="monotone" stroke="#b76b3a" strokeWidth={3} dot={{fill:'#b76b3a',stroke:'#fff',strokeWidth:2,r:5}} activeDot={{r:7}} connectNulls={false}/></LineChart>}</ResponsiveContainer>
+    </div><div className="v6-chart-days">{rows.map(row=><div key={row.date}><span>{row.label}</span><strong>{row[metric]===null?'—':row[metric]+unit}</strong></div>)}</div></>}
     <p className="ag-footnote">Missing days stay blank. Zero means the provider reported zero rainfall.</p>
   </section>;
 }
@@ -59,9 +68,11 @@ function saveReceipt(receipt:Receipt){
 }
 function Assessment({result}:{result:Result}){
   const q=result.agent_quorum, ready=q.quorum_met, review=result.contract_state==='FRAUD_REVIEW';
+  const percent=q.yes_count*25;
   return <section className={'ag-result '+(ready?'passed':review?'review':'not-met')} aria-live="polite">
-    <div className="ag-result-main"><span className="ag-result-icon">{ready?<ShieldCheck size={30}/>:review?<AlertTriangle size={30}/>:<Info size={30}/>}</span><div><span className="ag-overline">Screening result · {PERIL_NAMES[result.event_type]}</span><h2>{ready?'Prototype rules met':review?'More evidence needed':'Rules not met'}</h2><p>{result.reason} This is not an insurance approval or rejection.</p></div></div>
-    <div className="ag-quorum"><div className="ag-quorum-top"><strong>{q.yes_count} of 4 rules matched</strong><span>{q.available_count}/4 inputs available</span></div><div className="ag-vote-track">{VOTE_KEYS.map(key=>{const v=q.agents[key];return <span key={key} className={v?.decision.startsWith('YES')?'matched':v?.decision==='UNAVAILABLE'?'waiting':'unmatched'}/>})}</div><p>At least 3 matching votes, all 4 readings, and the primary weather trigger are required. Cyclones stay in review.</p></div>
+    <div className="v6-assessment-grid"><div className="ag-result-main"><span className="ag-result-icon">{ready?<ShieldCheck size={30}/>:review?<AlertTriangle size={30}/>:<Info size={30}/>}</span><div><span className="ag-overline">Screening result · {PERIL_NAMES[result.event_type]}</span><h2>{ready?'Prototype rules met':review?'More evidence needed':'Rules not met'}</h2><p>{result.reason} This is not an insurance approval or rejection.</p></div></div>
+      <div className="v6-quorum-ring" style={{'--quorum':percent+'%'} as React.CSSProperties}><div><strong>{percent}%</strong><small>Rules matched</small></div></div>
+      <div className="ag-quorum"><div className="ag-quorum-top"><strong>{q.yes_count} of 4 rules matched</strong><span>{q.available_count}/4 inputs available</span></div><div className="ag-vote-track">{VOTE_KEYS.map(key=>{const v=q.agents[key];return <span key={key} className={v?.decision.startsWith('YES')?'matched':v?.decision==='UNAVAILABLE'?'waiting':'unmatched'}/>})}</div><p>At least 3 matching votes, all 4 readings, and the primary weather trigger are required. Cyclones stay in review.</p></div></div>
     <div className="ag-receipt-line"><div><FileCheck2 size={19}/><span><strong>Evidence receipt</strong><small>SHA-256 · {result.receipt.sha256.slice(0,12)}… · No payment initiated</small></span></div><button className="ag-button secondary" onClick={()=>saveReceipt(result.receipt)}><Download size={16}/> Download JSON</button></div>
   </section>;
 }
@@ -91,15 +102,15 @@ export function LiveExperience({claim=false}:{claim?:boolean}){
     finally{clearTimeout(timeout);if(active.current===controller)setLoading(false);}
   }
   const available=snapshot?Object.values(snapshot.readings).filter(r=>r.source==='live').length:0;
-  return <div className="ag-page">
-    <div className="ag-page-heading"><div className="ag-overline"><span className="iie-status-dot online"/> {claim?'Live-data screening':'Live farm intelligence'}</div><h1>{claim?'Check a crop claim.':'Know your farm conditions.'}</h1><p>{claim?'Choose a district and the weather event. AgroShield checks real environmental evidence against transparent research rules.':'Understand recent rainfall, temperature, soil moisture and satellite vegetation for a selected district.'}</p></div>
-    <form className="ag-panel ag-form" onSubmit={run}>
+  return <div className="ag-page v6-workspace">
+    <div className="ag-page-heading v6-workspace-hero"><div className="ag-overline"><span className="iie-status-dot online"/> {claim?'Live-data screening':'Live farm intelligence'}</div><h1>{claim?'Check a crop claim.':'Know your farm conditions.'}</h1><p>{claim?'Choose a district and the weather event. AgroShield checks real environmental evidence against transparent research rules.':'Understand recent rainfall, temperature, soil moisture and satellite vegetation for a selected district.'}</p></div>
+    <div className="v6-control-grid"><form className="ag-panel ag-form" onSubmit={run}>
       <div className="ag-form-title"><MapPin size={23}/><div><h2>Choose your location</h2><p>District reference point, not a registered farm boundary.</p></div></div>
       <label className="ag-field"><span>District</span><select value={district} onChange={e=>{reset();setDistrict(e.target.value);}} disabled={loading}>{Object.entries(groups).map(([state,names])=><optgroup key={state} label={state}>{names.map(name=><option key={name} value={name}>{name}, {state}</option>)}</optgroup>)}</select></label>
       {claim&&<fieldset className="ag-event-field"><legend>What happened?</legend><div className="ag-events">{PERILS.map(event=>{const Icon=PERIL_ICONS[event];return <label key={event} className={'ag-event '+(event===peril?'selected':'')}><input type="radio" name="peril" value={event} checked={event===peril} disabled={loading} onChange={()=>{reset();setPeril(event);}}/><Icon size={24}/><strong>{PERIL_NAMES[event]}</strong></label>})}</div></fieldset>}
       <div className="ag-form-action"><span><ShieldCheck size={15}/> No identity or bank information required.</span><button className="ag-button" type="submit" disabled={loading}>{loading?<RefreshCw className="ag-spin" size={18}/>:snapshot?<RefreshCw size={18}/>:<ArrowRight size={18}/>} {loading?'Checking sources…':snapshot?'Refresh readings':claim?'Check claim':'Get farm conditions'}</button></div>
-    </form>
-    {loading&&<div className="ag-loading" role="status"><div className="ag-spinner"/><div><strong>Contacting weather and satellite services</strong><p>Checking dates, valid readings and image quality. {elapsed}s elapsed.</p></div></div>}
+    </form><FieldLocation key={district} district={district}/></div>
+    {loading&&<div className="v6-scanning" role="status"><div className="v6-scan-art"><div className="v6-scan-orbit"/><Satellite size={35}/></div><div><span className="ag-overline"><span className="v6-live-dot"/> Live source request</span><h2>Reading the field…</h2><p>Contacting weather and satellite providers. Checking dates, valid readings and image quality.</p><span className="v6-elapsed">{elapsed}s elapsed · waiting for evidence</span></div></div>}
     {error&&<div className="ag-error" role="alert"><AlertTriangle size={22}/><div><strong>Could not complete the check</strong><p>{error} No decision has been made.</p></div></div>}
     <div ref={output} className="ag-output">
       {snapshot&&<>
@@ -107,6 +118,7 @@ export function LiveExperience({claim=false}:{claim?:boolean}){
         {result&&<Assessment result={result}/>}
         <div className="ag-signals">{SIGNALS.map((signal,i)=>{const agent=result?.agent_quorum.agents[VOTE_KEYS[i]];return <SignalCard key={signal.key} signal={signal} reading={snapshot.readings[signal.key]} vote={agent?{yes:agent.decision.startsWith('YES'),rule:agent.deliberation[1]?.replace('Prototype rule: ','')??''}:undefined}/>})}</div>
         <div className="ag-two-col"><DailyChart snapshot={snapshot}/><Evidence snapshot={snapshot}/></div>
+        {!claim&&<DistrictCompare key={snapshot.district+'-'+snapshot.fetchedAt} snapshot={snapshot}/>}
         {!claim&&<div className="ag-end"><div><h2>Want to check a claim?</h2><p>Apply the prototype rules to a new live snapshot.</p></div><Link className="ag-button" href={'/demo?district='+encodeURIComponent(snapshot.district)}>Check a claim <ArrowRight size={16}/></Link></div>}
         {claim&&<div className="ag-end"><div><h2>Verify the receipt yourself.</h2><p>Check whether the saved evidence has been changed.</p></div><Link className="ag-button secondary" href="/flow">Verify receipt <ArrowRight size={16}/></Link></div>}
       </>}

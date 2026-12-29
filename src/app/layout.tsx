@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './experience.css';
 import { TopNav } from '@/components/TopNav';
 import { ExperienceFooter } from '@/components/ExperienceFooter';
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     description:
       'Real environmental data, transparent crop claim screening and evidence receipts.',
     type: 'website',
-    images: ['/images/agroshield-field.webp'],
+    images: ['/images/field-sunrise.webp'],
     siteName: 'AgroShield IIE',
   },
   twitter: {
@@ -30,12 +31,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#091310',
+  themeColor: '#f6f4eb',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body>
         <TopNav />
         <main id="main-content">

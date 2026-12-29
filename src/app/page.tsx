@@ -1,14 +1,42 @@
 import Link from 'next/link';
-import { ArrowRight, MapPin, ShieldCheck, CloudSun, ScanLine, FileCheck2, Sprout, CloudRain, ThermometerSun, Droplets, Satellite } from 'lucide-react';
-const STEPS=[{Icon:MapPin,title:'Select your district',text:'Choose one of nine supported agricultural districts.'},{Icon:CloudSun,title:'Check real conditions',text:'Retrieve recent weather and quality-screened satellite readings.'},{Icon:ScanLine,title:'Screen a claim',text:'See exactly which rules matched and where data is missing.'},{Icon:FileCheck2,title:'Keep the evidence',text:'Download a receipt and verify its checksum.'}];
-export default function HomePage(){return <div className="iie-home simple-home ag-home">
-  <section className="iie-hero simple-hero"><div className="iie-hero-photo" role="img" aria-label="Illustration of an Indian farmer in a field"/><div className="iie-hero-copy">
-    <div className="ag-overline"><span className="iie-status-dot online"/> Live environmental data</div><h1>Protect the farm.<br/><em>Trust the data.</em></h1><p>AgroShield explores a faster, more transparent way to assess weather-related crop claims using real data, not guesswork.</p>
-    <div className="iie-hero-actions"><Link href="/dashboard" className="iie-btn primary"><MapPin size={19}/> Check farm conditions <ArrowRight size={17}/></Link><Link href="/demo" className="iie-btn secondary">Check a claim</Link></div>
-    <p className="iie-hero-note"><ShieldCheck size={17}/> Research prototype. No real insurance or payments.</p>
-  </div><div className="ag-hero-overlay"><div className="ag-overline"><Satellite size={17}/> Evidence we check</div><div className="ag-hero-signals"><span><CloudRain size={19}/> Rainfall</span><span><ThermometerSun size={19}/> Temperature</span><span><Droplets size={19}/> Soil moisture</span><span><Sprout size={19}/> Crop greenness</span></div><Link href="/sources" className="ag-link">Explore data sources <ArrowRight size={14}/></Link></div></section>
-  <section className="iie-section simple-how" id="how-it-works"><div className="iie-section-head"><div><h2>From field to evidence.</h2><p>Four steps. No personal details required.</p></div></div>
-    <div className="ag-home-steps">{STEPS.map(({Icon,title,text},i)=><article key={title} className="simple-step"><div className="simple-step-top"><span className="iie-feature-icon"><Icon size={24}/></span><span className="ag-step-index">0{i+1}</span></div><h3>{title}</h3><p>{text}</p></article>)}</div>
+import { ArrowDown, ArrowRight, ArrowUpRight, MapPin, ShieldCheck, CloudRain, ScanLine, Fingerprint, Layers3, Satellite, Sprout } from 'lucide-react';
+import { FieldPulse } from '@/components/FieldPulse';
+
+export default function HomePage(){return <div className="ag-v6-home">
+  <section className="v6-hero">
+    <div className="v6-hero-image" role="img" aria-label="Cinematic illustration of green and golden agricultural fields at sunrise"/>
+    <div className="v6-hero-inner">
+      <div className="v6-hero-copy">
+        <div className="v6-eyebrow"><span className="v6-live-dot"/> Climate intelligence for agriculture</div>
+        <h1>Every field<br/>tells a <em>story.</em></h1>
+        <p>Read it from the sky. Explore real weather, satellite observations and transparent crop claim screening in one place.</p>
+        <div className="v6-actions"><Link className="v6-primary" href="/dashboard">Explore farm conditions <ArrowUpRight size={19}/></Link><Link className="v6-secondary" href="/demo">Check a claim <ArrowRight size={17}/></Link></div>
+        <div className="v6-hero-disclaimer"><ShieldCheck size={15}/> Research prototype · No real policy or payments</div>
+      </div>
+      <FieldPulse/>
+    </div>
+    <div className="v6-hero-bottom"><a href="#field-intelligence"><span><ArrowDown size={17}/></span> Discover the technology</a><span>Weather models&nbsp; / &nbsp;Earth observation&nbsp; / &nbsp;Evidence</span></div>
   </section>
-  <section className="ag-end"><div><h2>Real data. Clear decisions.</h2><p>Every reading includes a source and date. If evidence is missing, the assessment stays on hold.</p></div><Link href="/demo" className="ag-button">Run a claim check <ArrowRight size={18}/></Link></section>
+  <section className="v6-provider-strip" aria-label="Data providers">
+    <span>Powered by real source data</span><strong><CloudRain size={20}/> Open-Meteo</strong><strong><Satellite size={20}/> NASA POWER</strong><strong><Layers3 size={21}/> Copernicus Sentinel-2</strong><strong><ScanLine size={20}/> NASA MODIS</strong>
+  </section>
+  <section className="v6-editorial" id="field-intelligence">
+    <div className="v6-editorial-head"><div><span className="v6-section-label"><Satellite size={16}/> Field intelligence</span><h2>See what the<br/>eye <em>can&apos;t.</em></h2></div><p>Four environmental signals, with the source and date behind every reading. Track recent conditions, compare districts, and examine the evidence.</p></div>
+    <div className="v6-feature-layout">
+      <Link href="/dashboard" className="v6-feature v6-feature-map">
+        <div className="v6-feature-img satellite-img"/><div className="v6-map-reticle" aria-hidden="true"><span/><span/><span/><span/><i/></div>
+        <div className="v6-feature-top"><span><MapPin size={15}/> Explore 9 districts</span><span className="v6-feature-arrow"><ArrowUpRight size={22}/></span></div>
+        <div className="v6-feature-content"><small>Illustrative aerial view</small><h3>Know the land.</h3><p>Explore live conditions and satellite vegetation data.</p></div>
+      </Link>
+      <div className="v6-feature-side">
+        <Link href="/demo" className="v6-feature v6-feature-claim"><div className="v6-feature-top"><span className="v6-feature-icon"><ScanLine size={26}/></span><span className="v6-feature-arrow"><ArrowUpRight size={22}/></span></div><div className="v6-feature-content"><h3>Check a claim.</h3><p>See which environmental rules match the real data.</p></div><div className="v6-rule-art" aria-hidden="true"><i/><i/><i/><i/></div></Link>
+        <Link href="/flow" className="v6-feature v6-feature-receipt"><div className="v6-feature-top"><span className="v6-feature-icon"><Fingerprint size={26}/></span><span className="v6-feature-arrow"><ArrowUpRight size={22}/></span></div><div className="v6-feature-content"><h3>Trust the evidence.</h3><p>Verify the integrity of a downloaded assessment receipt.</p></div></Link>
+      </div>
+    </div>
+  </section>
+  <section className="v6-story">
+    <div className="v6-story-photo" role="img" aria-label="Illustrative portrait of an Indian woman farmer holding seedlings in a field"/>
+    <div className="v6-story-copy"><span className="v6-section-label"><Sprout size={17}/> Built around the farmer</span><h2>Less guesswork.<br/>More <em>clarity.</em></h2><p>Understand the conditions that matter before assessing a weather-related crop claim. AgroShield shows the evidence instead of hiding it behind a score.</p><div className="v6-story-points"><span><ShieldCheck size={19}/> Source-linked readings</span><span><ScanLine size={19}/> Transparent screening rules</span><span><Fingerprint size={19}/> Downloadable evidence</span></div><Link className="v6-text-link" href="/sources">See how AgroShield works <ArrowUpRight size={18}/></Link></div>
+  </section>
+  <section className="v6-final"><span className="v6-final-icon"><Sprout size={32}/></span><div><h2>Start with a field.</h2><p>Pick a district and see what the data reveals.</p></div><Link className="v6-primary" href="/dashboard">Open field intelligence <ArrowUpRight size={19}/></Link></section>
 </div>;}
