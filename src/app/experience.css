@@ -461,3 +461,18 @@ body {background:var(--v6-paper);color:var(--v6-ink)}
   .v6-hero-image,.v6-hero-copy,.field-pulse,.pulse-placeholder,.pulse-scanline,.v6-scan-orbit {animation:none!important}
   .v6-feature,.v6-feature-img,.v6-primary,.v6-secondary {transition:none}
 }
+
+/* Raster street map works without WebGL; requests are made only on user action. */
+.v6-raster-map{position:relative;flex:1;min-height:245px;isolation:isolate;background:#e9eadf;overflow:hidden}
+.v6-map-view{position:absolute;inset:0;cursor:grab;overflow:hidden;touch-action:none;user-select:none}
+.v6-map-view:active{cursor:grabbing}
+.v6-map-tiles{position:absolute;inset:0;pointer-events:none}
+.v6-map-tiles img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
+.v6-map-marker{position:absolute;display:grid;place-items:center;width:39px;height:39px;border-radius:50%;background:#f7fbed;box-shadow:0 2px 6px #193b2b55;transform:translate(-50%,-50%);color:#214c34;z-index:2}
+.v6-map-controls{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:3px;padding:3px;background:#fffef8;border:1px solid #cdd9c5;border-radius:12px;box-shadow:0 2px 6px #1a382825}
+.v6-map-controls button{display:grid;place-items:center;width:31px;height:31px;border-radius:7px;background:#f3f6ec;color:#234d31}
+.v6-map-controls button:not(:disabled):hover{background:#d9eacb}
+.v6-map-controls button:disabled{opacity:.4}
+.v6-map-help{position:absolute;right:8px;top:8px;background:#fffef8dc;padding:4px 7px;border-radius:6px;font-size:10px;color:#385443}
+.v6-map-attribution{position:absolute;right:0;bottom:0;background:#fffef8e8;color:#213f2b;padding:2px 5px;font-size:10px;line-height:1.4;text-decoration:underline}
+.v6-map-error{position:absolute;bottom:20px;left:8px;right:8px;background:#fff4d9;color:#79551f;padding:8px 10px;border-radius:8px;font-size:11px;box-shadow:0 2px 8px #3332;pointer-events:none}
