@@ -1,7 +1,7 @@
 export type Step = 'enroll'|'verify'|'execute'|'audit'|'ml';
 export type CState = 'ACTIVE'|'TRIGGERED'|'FRAUD_REVIEW'|'EXECUTED'|'REJECTED';
 export type ForceState = ''|'FRAUD_REVIEW'|'REJECTED';
-export type OracleSource = 'live_today'|'live_yesterday'|'cached_baseline'|'manual_override'|'demo_fixed';
+export type OracleSource = 'live_today'|'live_yesterday'|'cached_baseline'|'manual_override'|'demo_fixed'|'live'|'unavailable';
 
 export interface Policy {
   policy_id:string; contract_address:string; net_premium_inr:number;
@@ -9,11 +9,12 @@ export interface Policy {
   deploy_tx:string; message:string; upi_debit_ref:string; aadhaar_hash:string; kyc:Record<string,unknown>;
 }
 export interface Agent { decision:string; confidence:number; weight:string; deliberation:string[]; }
-export interface OracleVar { value:number; source:OracleSource; unit:string; }
+export interface OracleVar { value:number|null; source:OracleSource; unit:string; provider?:string; observedAt?:string|null; url?:string; note?:string; }
 export interface VerifyResult {
   policy_id:string; district:string; event_type:string; contract_state:CState; payout_amount:number|null;
   oracle_inputs:Record<string,OracleVar>; weather_api_url:string|null; weather_api_error:string|null;
-  agent_quorum:{agents:Record<string,Agent>;yes_count:number;total_agents:number;weighted_confidence:number;confidence_pct:number;quorum_met:boolean;quorum_rule:string;};
+  agent_quorum:{agents:Record<string,Agent>;yes_count:number;total_agents:number;weighted_confidence:number;confidence_pct:number;quorum_met:boolean;quorum_rule:string;available_count?:number;};
+  reason?:string;
 }
 export interface ExecuteResult {
   success:boolean; policy_id:string; payout_inr:number; tx_hash:string;
@@ -54,8 +55,8 @@ export const DIST_DEFAULTS:Record<string,{ndvi:number;temp_c:number;rainfall_mm:
   Ludhiana:{ndvi:0.52,temp_c:38.5,rainfall_mm:180,soil_moisture:55},
   Adilabad:{ndvi:0.29,temp_c:46.1,rainfall_mm:31,soil_moisture:18},
 };
-export const SRC_COL:Record<OracleSource,string>   = {live_today:'#4ade80',live_yesterday:'#fbbf24',cached_baseline:'#94a3b8',manual_override:'#a78bfa',demo_fixed:'#60a5fa'};
-export const SRC_LABEL:Record<OracleSource,string> = {live_today:'🛰️ live · today',live_yesterday:'🕐 live · yesterday',cached_baseline:'📦 baseline',manual_override:'✏️ manual',demo_fixed:'🧪 demo fixture'};
+export const SRC_COL:Record<OracleSource,string>   = {live:'#4ade80',unavailable:'#fbbf24',live_today:'#4ade80',live_yesterday:'#fbbf24',cached_baseline:'#94a3b8',manual_override:'#a78bfa',demo_fixed:'#60a5fa'};
+export const SRC_LABEL:Record<OracleSource,string> = {live:'Live source',unavailable:'Unavailable',live_today:'🛰️ live · today',live_yesterday:'🕐 live · yesterday',cached_baseline:'📦 baseline',manual_override:'✏️ manual',demo_fixed:'🧪 demo fixture'};
 export const HI:Record<string,string> = {
   enroll:'किसान नामांकन',oracle:'ओरेकल जाँच',execute:'भुगतान करें',audit:'ऑडिट शृंखला',ml:'जोखिम मॉडल',
   loading:'प्रसंस्करण…',payout_done:'✅ भुगतान हो गया!',sms_label:'📱 किसान को SMS',ramesh_btn:'रमेश के रूप में नामांकित करें',

@@ -4,7 +4,7 @@ import OfflineBoot from './OfflineBoot';
 import { CloudSun, ScanSearch, ShieldCheck, CheckCircle2, ArrowRight, ChevronDown, CircleCheck, Clock3, XCircle } from 'lucide-react';
 import {
   CROPS, PLANS, EVENTS, DISTRICTS, EV_COL, EV_ICO, ORC_ICO, STATE_COL,
-  DIST_DEFAULTS, SRC_COL, SRC_LABEL, HI, PAGE_CSS,
+  SRC_COL, SRC_LABEL, HI, PAGE_CSS,
   type Step, type CState, type ForceState, type OracleSource,
   type Policy, type VerifyResult, type ExecuteResult, type AuditEntry,
   type MLResult, type TrainMetrics, type RawContrib, type FeatImportRow,
@@ -46,22 +46,24 @@ export default function DemoPage(){
   };
 
   const doRamesh=useCallback(async()=>{
-    const f={name:'Ramesh Kumar',aadhaar_last4:'4821',district:'Barmer',state:'Rajasthan',crop:'wheat',acreage:'4.5',plan:'Smart Shield',event_type:'drought'};
+    const f={...form,name:'Ramesh Kumar',aadhaar_last4:'4821',acreage:'4.5'};
     setForm(f);setShowModal(false);setPolicy(null);setVerify(null);setExecute(null);setAudit(null);setMl(null);setTrain(null);setError('');setStep('enroll');
     setLoading(true);startTimer();
     try{
       const p=await post('/api/oracle/enroll',{...f,acreage:4.5});setPolicy(p);setStep('verify');
-      const v=await post('/api/oracle/verify',{policy_id:p.policy_id,event_type:'drought',district:'Barmer',crop:'wheat',acreage:4.5,demo_mode:true});
+      const v=await post('/api/oracle/verify',{policy_id:p.policy_id,event_type:f.event_type,district:f.district,crop:f.crop,acreage:4.5});
       // null-guard: only read agent_quorum fields if they exist
       if(!v?.agent_quorum) throw new Error('Oracle verify response missing agent_quorum');
-      setVerify(v);setStep('execute');
+      setVerify(v);setStep('verify');
+      if(!v.agent_quorum.quorum_met){ping();return;}
+      setStep('execute');
       const x=await post('/api/contract/execute',{policy_id:p.policy_id,farmer_name:'Ramesh Kumar',payout_amount:v.payout_amount,quorum_confidence:v.agent_quorum.weighted_confidence,...(forceState?{force_state:forceState}:{})});setExecute(x);setStep('audit');
       if(advanced&&(x.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);
       ping();
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
-    stopTimer();setLoading(false);
+    finally{stopTimer();setLoading(false);}
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[forceState,ping,advanced]);
+  },[forceState,ping,advanced,form]);
 
   const doEnroll=async()=>{
     setLoading(true);setError('');startTimer();
@@ -74,12 +76,12 @@ export default function DemoPage(){
       const d=await post('/api/oracle/verify',{policy_id:policy.policy_id,event_type:form.event_type,district:form.district,crop:form.crop,acreage:parseFloat(form.acreage)});
       // null-guard: ensure agent_quorum is present before storing
       if(!d?.agent_quorum) throw new Error('Oracle verify response missing agent_quorum');
-      setVerify(d);setExecute(null);setAudit(null);setMl(null);setTrain(null);setStep('execute');
+      setVerify(d);setExecute(null);setAudit(null);setMl(null);setTrain(null);setStep(d.agent_quorum.quorum_met?'execute':'verify');
     }catch(e:unknown){setError(e instanceof Error?e.message:'Error');}
     stopTimer();setLoading(false);
   };
   const doExecute=async()=>{
-    if(!policy||!verify)return;setLoading(true);setError('');startTimer();
+    if(!policy||!verify?.agent_quorum.quorum_met)return;setLoading(true);setError('');startTimer();
     try{
       const d=await post('/api/contract/execute',{policy_id:policy.policy_id,farmer_name:form.name,payout_amount:verify?.payout_amount,quorum_confidence:verify?.agent_quorum.weighted_confidence,...(forceState?{force_state:forceState}:{})});setExecute(d);setStep('audit');
       if((d.current_state??'EXECUTED')==='EXECUTED')setShowModal(true);ping();
@@ -95,12 +97,12 @@ export default function DemoPage(){
     setLoading(true);setError('');startTimer();
     try{
       const oi=verify?.oracle_inputs;
-      const defaults=DIST_DEFAULTS[form.district]??DIST_DEFAULTS['Barmer'];
+      if(!oi||['ndvi','temp_c','rainfall_mm','soil_moisture'].some(key=>oi[key]?.source!=='live'||oi[key].value===null))throw new Error('All four live readings are required to run the model.');
       const pred=await post('/api/ml/predict',{
         district:form.district,event_type:form.event_type,
-        ndvi:oi?.ndvi?.value??defaults.ndvi,temp_c:oi?.temp_c?.value??defaults.temp_c,
-        rainfall_mm:oi?.rainfall_mm?.value??defaults.rainfall_mm,
-        soil_moisture_pct:oi?.soil_moisture?.value??defaults.soil_moisture,
+        ndvi:oi.ndvi.value,temp_c:oi.temp_c.value,
+        rainfall_mm:oi.rainfall_mm.value,
+        soil_moisture_pct:oi.soil_moisture.value,
       });
       const contributions=(pred.contributions??{}) as Record<string,RawContrib>;
       const log_likelihoods:Record<string,{llr:number;weight:string;label:string}>= {};
@@ -133,26 +135,26 @@ export default function DemoPage(){
     setForm(f=>({...f,
       name:'Farmer '+Math.floor(Math.random()*9000+1000),
       aadhaar_last4:String(Math.floor(Math.random()*9000+1000)),
-      district:DISTRICTS[Math.floor(Math.random()*DISTRICTS.length)],
-      crop:CROPS[Math.floor(Math.random()*CROPS.length)],
+      district:f.district,
+      crop:f.crop,
     }));
   };
 
   const STEPS=[{id:'enroll' as Step,icon:'📋',label:hindi?HI.enroll:'1. Enroll'},{id:'verify' as Step,icon:'🛰️',label:hindi?'2. '+HI.oracle:'2. Oracle'},{id:'execute' as Step,icon:'⚡',label:hindi?'3. '+HI.execute:'3. Execute'},{id:'audit' as Step,icon:'🔗',label:hindi?'4. '+HI.audit:'4. Audit'},{id:'ml' as Step,icon:'🤖',label:hindi?'5. '+HI.ml:'5. ML'}];
   const ORDER:Step[]=['enroll','verify','execute','audit','ml'];
   const completed:Record<Step,boolean>={enroll:!!policy,verify:!!verify,execute:!!execute,audit:!!audit,ml:!!ml};
-  const available:Record<Step,boolean>={enroll:true,verify:!!policy,execute:!!verify,audit:!!execute,ml:!!audit};
+  const available:Record<Step,boolean>={enroll:true,verify:!!policy,execute:!!verify?.agent_quorum.quorum_met,audit:!!execute,ml:!!audit};
   const done=(id:Step)=>completed[id];
   const finished=ORDER.filter(id=>completed[id]).length;
   const inp=(extra?:React.CSSProperties):React.CSSProperties=>({width:'100%',border:'1px solid #1e293b',borderRadius:8,padding:'8px 11px',fontSize:13,background:'#030712',color:'#e2e8f0',transition:'border-color 0.2s',...extra});
   const fsmCurrent:CState|undefined=execute?.current_state??(execute?.success?'EXECUTED':verify?.contract_state??undefined);
   const btnPrimary=(loading:boolean):React.CSSProperties=>({background:loading?'#1e293b':'linear-gradient(135deg,#065f46,#047857)',color:loading?'#475569':'#d1fae5',border:'none',borderRadius:10,padding:'11px 26px',fontSize:13,fontWeight:700,display:'flex',alignItems:'center',gap:8,boxShadow:loading?'none':'0 4px 16px #065f4666'});
 
-  const quickState=execute?.current_state??(execute?.success?'EXECUTED':undefined);
+  const quickState=execute?.current_state??(execute?.success?'EXECUTED':verify?.contract_state); 
   const quickApproved=quickState==='EXECUTED';
   const review=quickState==='FRAUD_REVIEW';
-  const quickTitle=quickApproved?(hindi?'दावा स्वीकृत':'Claim approved'):review?(hindi?'दावे की जाँच जारी है':'Claim needs review'):(hindi?'दावा स्वीकृत नहीं हुआ':'Claim not approved');
-  const outcomeText=quickApproved?(hindi?'नमूना भुगतान सफल रहा। असली पैसा नहीं भेजा गया।':'The sample claim qualifies for a simulated payment. No real money was sent.'):review?(hindi?'अधिक जाँच की जरूरत है। कोई भुगतान नहीं हुआ।':'More checks are needed before this claim can be paid.'):(hindi?'दावे की शर्तें पूरी नहीं हुईं। कोई भुगतान नहीं हुआ।':'This sample claim did not meet the rules, so no payment was issued.');
+  const quickTitle=quickApproved?(hindi?'दावा स्वीकृत':'Claim approved'):review?(hindi?'दावे की जाँच जारी है':'Decision on hold'):(hindi?'दावा स्वीकृत नहीं हुआ':'Conditions not met');
+  const outcomeText=quickApproved?(hindi?'नमूना भुगतान सफल रहा। असली पैसा नहीं भेजा गया।':'The sample claim qualifies for a simulated payment. No real money was sent.'):review?(hindi?'अधिक जाँच की जरूरत है। कोई भुगतान नहीं हुआ।':(verify?.reason??'More checks are needed. No actual payout.')):(hindi?'दावे की शर्तें पूरी नहीं हुईं। कोई भुगतान नहीं हुआ।':'The live readings did not meet the prototype rules. No payment was issued.');
 
   return(
     <div style={{minHeight:'100vh' ,background:'#091310',fontFamily:"'Inter',system-ui,sans-serif",color:'#e2e8f0'}}>
@@ -162,42 +164,40 @@ export default function DemoPage(){
 
       {!advanced ? <div className="simple-demo">
         <div className="simple-demo-header">
-          <div><h1>{hindi?'बीमा का नमूना देखें':'Try a claim'}</h1><p>{hindi?'देखें कि फसल बीमा कैसे काम करता है।':'See what happens when a farmer faces crop loss.'}</p></div>
+          <div><h1>{hindi?'बीमा का नमूना देखें':'Try a claim'}</h1><p>{hindi?'देखें कि फसल बीमा कैसे काम करता है।':'Check real weather and satellite readings before a sample claim.'}</p></div>
           <button type="button" className="simple-outline" onClick={()=>setHindi(v=>!v)}>{hindi?'English':'हिंदी'}</button>
         </div>
 
         <section className="simple-demo-panel">
-          {!execute ? <>
-            <div className="simple-demo-farmer"><span className="iie-feature-icon"><CloudSun size={25}/></span><div><h2>{hindi?'रमेश की गेहूँ की फसल':'Ramesh’s wheat farm'}</h2><p>{hindi?'बाड़मेर, राजस्थान · नमूना खेत':'Barmer, Rajasthan · Sample farmer'}</p></div></div>
-            <p className="simple-demo-intro">{hindi?'कम बारिश से फसल को नुकसान का खतरा है। देखें कि बीमा कैसे मदद करता है।':'Low rainfall puts his crop at risk. Try the claim to see how the system responds.'}</p>
-            <label className="simple-demo-label" htmlFor="simple-claim-path">{hindi?'नमूना स्थिति':'Choose an example'}</label>
-            <select id="simple-claim-path" className="simple-demo-select" value={forceState} disabled={loading} onChange={e=>setForceState(e.target.value as ForceState)}>
-              <option value="">{hindi?'सफल दावा':'Drought — approved claim'}</option>
-              <option value="FRAUD_REVIEW">{hindi?'जाँच की जरूरत':'Claim that needs more checks'}</option>
-              <option value="REJECTED">{hindi?'अस्वीकृत दावा':'Claim that does not qualify'}</option>
-            </select>
-            <button type="button" className="iie-btn primary simple-run-btn" onClick={doRamesh} disabled={loading}>{loading?<><Spin/>{hindi?'जाँच हो रही है…':'Checking claim…'}</>:<>{hindi?'दावा चलाएँ':'Run sample claim'}<ArrowRight size={18}/></>}</button>
+          {!verify || loading ? <>
+            <div className="simple-demo-farmer"><span className="iie-feature-icon"><CloudSun size={25}/></span><div><h2>{hindi?'रमेश की गेहूँ की फसल':'Ramesh’s wheat farm'}</h2><p>{hindi?'बाड़मेर, राजस्थान · नमूना खेत':`${form.district} · Sample farmer`}</p></div></div>
+            <p className="simple-demo-intro">{hindi?'कम बारिश से फसल को नुकसान का खतरा है। देखें कि बीमा कैसे मदद करता है।':'Choose a district and weather event. The decision uses live sources, never a preset outcome.'}</p>
+            <label className="simple-demo-label" htmlFor="live-claim-district">{hindi?'ज़िला चुनें':'Select district'}</label>
+            <select id="live-claim-district" className="simple-demo-select" value={form.district} disabled={loading} onChange={e=>setForm(f=>({...f,district:e.target.value}))}>{DISTRICTS.map(d=><option key={d}>{d}</option>)}</select>
+            <label className="simple-demo-label" htmlFor="live-claim-peril">{hindi?'मौसम घटना':'Weather event'}</label>
+            <select id="live-claim-peril" className="simple-demo-select" value={form.event_type} disabled={loading} onChange={e=>setForm(f=>({...f,event_type:e.target.value}))}>{EVENTS.map(e=><option key={e}>{e}</option>)}</select>
+            <button type="button" className="iie-btn primary simple-run-btn" onClick={doRamesh} disabled={loading}>{loading?<><Spin/>{hindi?'जाँच हो रही है…':'Checking claim…'}</>:<>{hindi?'दावा चलाएँ':'Check live sources'}<ArrowRight size={18}/></>}</button>
           </> : <div className="simple-demo-result" role="status" data-outcome={quickApproved?'approved':review?'review':'rejected'}>
             <div className="simple-result-icon">{quickApproved?<CircleCheck size={29}/>:review?<Clock3 size={29}/>:<XCircle size={29}/>}</div>
             <h2>{quickTitle}</h2>
-            <div className="simple-result-amount">₹{(quickApproved?execute.payout_inr:0).toLocaleString('en-IN')}</div>
+            <div className="simple-result-amount">₹{(quickApproved?(execute?.payout_inr??0):0).toLocaleString('en-IN')}</div>
             <p>{hindi?'नमूना भुगतान':'Simulated payout'}</p>
-            <p className="simple-result-message">{outcomeText}</p>
+            <p className="simple-result-message">{outcomeText}</p><p>{verify?.agent_quorum.available_count??0}/4 sources available · {verify?.agent_quorum.yes_count??0}/4 YES votes</p><div className="simple-risk-values">{Object.entries(verify?.oracle_inputs??{}).map(([key,v])=><div key={key}><span>{key.replace(/_/g,' ')}</span><strong>{v.value===null?'Unavailable':`${v.value} ${v.unit}`}</strong><small>{v.provider} · {v.observedAt??'No reading'}</small></div>)}</div>
             <div className="simple-result-actions"><button type="button" className="iie-btn primary" onClick={reset} disabled={loading}>{hindi?'फिर से देखें':'Try another example'}</button>
-            <button type="button" className="simple-outline" onClick={()=>{setStep('audit');setAdvanced(true);}} disabled={loading}>{hindi?'विस्तृत परिणाम':'View detailed results'} <ArrowRight size={15}/></button></div>
+            <button type="button" className="simple-outline" onClick={()=>{setStep('verify');setAdvanced(true);}} disabled={loading}>{hindi?'विस्तृत परिणाम':'View detailed results'} <ArrowRight size={15}/></button></div>
           </div>}
           {error&&<div role="alert" className="simple-demo-error">{hindi?'दावा पूरा नहीं हुआ। फिर कोशिश करें।':'The claim could not be completed. Please try again.'}</div>}
           <div className="simple-claim-progress" aria-label={hindi?'दावे की प्रगति':'Claim progress'} aria-live="polite">
-            {([{title:hindi?'बीमा पंजीकरण':'Farm registered',complete:!!policy},{title:hindi?'फसल की जाँच':'Crop checked',complete:!!verify},{title:hindi?'दावे का निर्णय':'Claim decision',complete:!!execute}]).map((item,i)=>
+            {([{title:hindi?'बीमा पंजीकरण':'Farm registered',complete:!!policy},{title:hindi?'फसल की जाँच':'Crop checked',complete:!!verify},{title:hindi?'दावे का निर्णय':'Claim decision',complete:!!verify&&!loading}]).map((item,i)=>
               <div key={i} className={item.complete?'complete':''}><span>{item.complete?<CheckCircle2 size={19}/>:i+1}</span><strong>{item.title}</strong></div>)}
           </div>
-          <p className="simple-demo-disclaimer"><ShieldCheck size={15}/>{hindi?'केवल नमूना। कोई वास्तविक बीमा या भुगतान नहीं।':'Fictional data. No actual insurance or payment.'}</p>
+          <p className="simple-demo-disclaimer"><ShieldCheck size={15}/>{hindi?'केवल नमूना। कोई वास्तविक बीमा या भुगतान नहीं।':'Live district data; fictional policy and payment only. Not a real insurance decision.'}</p>
         </section>
         <button type="button" className="simple-advanced-link" disabled={loading} onClick={()=>{setAdvanced(true);}}>{hindi?'तकनीकी विवरण':'Advanced demo & technical details'} <ChevronDown size={15}/></button>
       </div> : <>
       <div className="iie-demo-heading">
         <button className="simple-outline" type="button" disabled={loading} onClick={()=>{setShowModal(false);setAdvanced(false);}}>← {hindi?'सरल डेमो':'Back to simple demo'}</button>
-        <div><h1>{hindi?'बीमा दावा सिम्युलेटर':'Claim simulator'}</h1><p>{hindi?'केवल नमूना डेटा · कोई वास्तविक भुगतान नहीं':'Explore the insurance engine with fictional data. No actual claim or bank transfer.'}</p></div>
+        <div><h1>{hindi?'बीमा दावा सिम्युलेटर':'Claim simulator'}</h1><p>{hindi?'केवल नमूना डेटा · कोई वास्तविक भुगतान नहीं':'Live source screening with a fictional policy. No actual claim or bank transfer.'}</p></div>
         <div className="iie-progress-pill"><CheckCircle2 size={16}/>{finished} of 5 stages completed</div>
       </div>
       <div className="iie-demo-progress" role="progressbar" aria-label="Claim journey progress" aria-valuemin={0} aria-valuemax={5} aria-valuenow={finished}><div style={{width:finished*20+'%'}}/></div>
@@ -321,9 +321,9 @@ export default function DemoPage(){
                     const src=v.source as OracleSource;
                     return(<div key={key} style={{background:'#030712',border:`1px solid ${src==='live_today'?'#166534':'#1e293b'}`,borderRadius:8,padding:'9px 10px'}}>
                       <div style={{fontSize:9,color:'#64748b',fontWeight:600,marginBottom:2}}>{ORC_ICO[key]||'📡'} {key.replace(/_/g,' ')}</div>
-                      <div style={{fontSize:16,fontWeight:900,color:'#e2e8f0'}}>{v.value}</div>
+                      <div style={{fontSize:16,fontWeight:900,color:'#e2e8f0'}}>{v.value??'Unavailable'}</div>
                       <div style={{fontSize:9,color:'#475569',marginBottom:4}}>{v.unit}</div>
-                      <div style={{display:'inline-block',background:`${SRC_COL[src]}18`,color:SRC_COL[src],border:`1px solid ${SRC_COL[src]}44`,borderRadius:4,padding:'1px 5px',fontSize:8,fontWeight:700}}>{SRC_LABEL[src]}</div>
+                      <div style={{display:'inline-block',background:`${SRC_COL[src]}18`,color:SRC_COL[src],border:`1px solid ${SRC_COL[src]}44`,borderRadius:4,padding:'1px 5px',fontSize:8,fontWeight:700}}>{SRC_LABEL[src]}</div>{v.provider&&<div style={{fontSize:10,marginTop:5,color:'#94a3b8'}}>{v.provider}<br/>{v.observedAt??v.note}{v.url&&<> · <a href={v.url} target="_blank" rel="noreferrer" style={{color:'#86efac'}}>Source</a></>}</div>}
                     </div>);
                   })}
                 </div>
@@ -335,7 +335,7 @@ export default function DemoPage(){
                     </div>
                     <div style={{background:verify.agent_quorum.quorum_met?'#052e16':'#2d0a0a',border:`1px solid ${verify.agent_quorum.quorum_met?'#166534':'#7f1d1d'}`,borderRadius:10,padding:'11px 14px',display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:8}}>
                       <div>
-                        <div style={{fontWeight:700,fontSize:13,color:'#e2e8f0'}}>Weighted Confidence: <span style={{color:verify.agent_quorum.quorum_met?'#4ade80':'#f87171'}}>{verify.agent_quorum.weighted_confidence}%</span></div>
+                        <div style={{fontWeight:700,fontSize:13,color:'#e2e8f0'}}>Affirmative votes: <span style={{color:verify.agent_quorum.quorum_met?'#4ade80':'#f87171'}}>{verify.agent_quorum.weighted_confidence}%</span></div>
                         <div style={{fontSize:10,color:'#64748b',marginTop:1}}>{verify.agent_quorum.yes_count}/{verify.agent_quorum.total_agents} YES · {verify.agent_quorum.quorum_rule}</div>
                       </div>
                       <div style={{textAlign:'right'}}>
@@ -351,7 +351,7 @@ export default function DemoPage(){
               <button onClick={doVerify} disabled={loading} style={{background:loading?'#1e293b':'linear-gradient(135deg,#1e3a8a,#1d4ed8)',color:loading?'#475569':'#dbeafe',border:'none',borderRadius:10,padding:'11px 22px',fontSize:12,fontWeight:700,display:'flex',alignItems:'center',gap:7}}>
                 {loading&&<Spin/>} {loading?(hindi?HI.loading:'Running…'):'🛰️ Run Oracle + Agent Quorum'}
               </button>
-              {verify&&<button onClick={()=>setStep('execute')} style={{background:'linear-gradient(135deg,#92400e,#b45309)',color:'#fde68a',border:'none',borderRadius:10,padding:'11px 22px',fontSize:12,fontWeight:700}}>⚡ Execute →</button>}
+              {verify?.agent_quorum.quorum_met&&<button onClick={()=>setStep('execute')} style={{background:'linear-gradient(135deg,#92400e,#b45309)',color:'#fde68a',border:'none',borderRadius:10,padding:'11px 22px',fontSize:12,fontWeight:700}}>⚡ Execute →</button>}
             </div>
           </div>
         )}

@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
     // 2. ACTIVE → TRIGGERED (oracle quorum)
     if (final_state !== 'REJECTED' || !reject_reason) {
       transitions.push(makeTransition('ACTIVE', 'TRIGGERED',
-        'OracleOrchestrator-v2', `Quorum met: ${quorum_confidence}% weighted confidence (threshold: 75%). Sources: NASA MODIS + IMD + ISRO + ICAR`,
+        'OracleOrchestrator-v2', `Quorum met: ${quorum_confidence}% weighted confidence (threshold: 75%). Sources: live-oracle screening (prototype simulation)`,
         policy_id, blockBase, 1));
     } else {
       transitions.push(makeTransition('ACTIVE', 'REJECTED',

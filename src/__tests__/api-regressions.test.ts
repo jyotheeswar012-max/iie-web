@@ -1,4 +1,5 @@
 import { it } from 'node:test';
+import { evaluateLiveQuorum, fetchLiveSnapshot, type Snapshot } from '../lib/liveOracles';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -20,10 +21,10 @@ it('canonical demo: enrollment, quorum, execution, and linked SHA-256 receipt', 
   const e = await enroll(post({name:'Demo farmer', aadhaar_last4:'1234',district:'Barmer',state:'Rajasthan',crop:'wheat',acreage:4.5}));
   assert.equal(e.status, 200);
   const {policy_id} = await e.json();
-  const v = await (await verify(post({policy_id,demo_mode:true}))).json();
+  const v = evaluateLiveQuorum(fixture(), 'drought');
   assert.equal(v.contract_state, 'TRIGGERED');
-  assert.ok(v.agent_quorum.weighted_confidence >= 75);
-  assert.equal(v.payout_amount, Math.round(4.5 * 15700 * ((100 * (42-8)/42 - 40)/60)));
+  assert.equal(v.agent_quorum.weighted_confidence,100);
+  assert.equal(v.payout_amount, Math.round(4.5*15700*0.5));
   const x = await (await execute(post({policy_id,payout_amount:v.payout_amount,quorum_confidence:v.agent_quorum.weighted_confidence}))).json();
   assert.equal(x.current_state,'EXECUTED');
   assert.equal(x.payout_inr,v.payout_amount);
@@ -39,7 +40,8 @@ it('canonical demo: enrollment, quorum, execution, and linked SHA-256 receipt', 
   }
 });
 it('does not settle untriggered or rejected claims, and keeps review pending', async () => {
-  const noRainDeficit = await (await verify(post({demo_mode:true,rainfall_actual_mm:42}))).json();
+  const s=fixture();s.readings.rainfall_mm.value=42;
+  const noRainDeficit = evaluateLiveQuorum(s,'drought');
   assert.equal(noRainDeficit.payout_amount,null);
   assert.equal(noRainDeficit.contract_state,'ACTIVE');
   for (const [input, expected] of [
@@ -55,14 +57,18 @@ it('does not settle untriggered or rejected claims, and keeps review pending', a
     assert.equal(r.transition_valid,true);
   }
 });
-it('simulates distinct flood and heatwave claims with nonzero payouts', async () => {
-  for (const input of [{event_type:'flood',crop:'paddy',rainfall_actual_mm:210},{event_type:'heatwave',crop:'cotton',temp_c:47},{event_type:'cyclone',crop:'paddy',rainfall_actual_mm:230}]) {
-    const r = await (await verify(post({...input,demo_mode:true}))).json();
-    assert.equal(r.contract_state,'TRIGGERED');
-    assert.equal(r.event_type,input.event_type);
-    assert.equal(r.demo_mode,true);
-    assert.ok(r.payout_amount > 0);
-  }
+function fixture():Snapshot {
+  const rd=(value:number,unit:string)=>({value,unit,source:'live' as const,provider:'unit test fixture',observedAt:'2026-12-28',url:'https://example.invalid',note:'unit test only'});
+  return {district:'Barmer',state:'Rajasthan',coordinates:{lat:25.75,lon:71.39},fetchedAt:'2026-12-29T00:00:00Z',readings:{rainfall_mm:rd(8,'mm'),temp_c:rd(45,'°C'),soil_moisture:rd(10,'%'),ndvi:rd(0.2,'index')},wind:rd(70,'km/h')};
+}
+it('requires 4 available inputs and a 75% vote; misses cannot be substituted',async()=>{
+  const s=fixture();s.readings.ndvi.value=null;s.readings.ndvi.source='unavailable';
+  const v=evaluateLiveQuorum(s,'drought');assert.equal(v.agent_quorum.yes_count,3);assert.equal(v.agent_quorum.quorum_met,false);assert.equal(v.payout_amount,null);assert.equal(v.contract_state,'FRAUD_REVIEW');
+  const absent=await fetchLiveSnapshot('Barmer',async()=>{throw new Error('offline');},new Date('2026-12-29T09:00:00Z'));
+  assert.ok(Object.values(absent.readings).every(r=>r.source==='unavailable'&&r.value===null));assert.equal(evaluateLiveQuorum(absent,'drought').agent_quorum.quorum_met,false);
+});
+it('votes depend on event and cyclone stays in review',()=>{
+  const s=fixture();assert.equal(evaluateLiveQuorum(s,'heatwave').agent_quorum.quorum_met,true);assert.equal(evaluateLiveQuorum(s,'flood').agent_quorum.quorum_met,false);assert.equal(evaluateLiveQuorum(s,'cyclone').contract_state,'FRAUD_REVIEW');
 });
 it('rejects malformed numeric inputs and unsupported scenarios', async () => {
   assert.equal((await verify(post({acreage:-1,demo_mode:true}))).status,400);

@@ -22,9 +22,9 @@ export default function HomePage() {
           <p className="iie-hero-note"><ShieldCheck size={16}/> Demo only. No real insurance or payments.</p>
         </div>
         <div className="iie-hero-receipt">
-          <div className="iie-receipt-top">Example claim payout</div>
-          <div className="iie-receipt-amount">₹48,221</div>
-          <div className="iie-receipt-info">Sample drought claim · Rajasthan</div>
+          <div className="iie-receipt-top">Live source checks</div>
+          <div className="iie-receipt-amount">4 signals</div>
+          <div className="iie-receipt-info">Weather and satellite data</div>
         </div>
       </section>
 
@@ -39,7 +39,7 @@ export default function HomePage() {
       </section>
 
       <section className="iie-endcap simple-endcap">
-        <div><h2>See a claim in action.</h2><p>Try a sample farmer’s claim and see the result in seconds.</p></div>
+        <div><h2>See a claim in action.</h2><p>Choose a district and check the latest available readings.</p></div>
         <Link href="/demo" className="iie-btn primary">Start demo <ArrowRight size={18}/></Link>
       </section>
     </div>

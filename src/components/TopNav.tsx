@@ -16,7 +16,7 @@ export const PAGE_GROUPS = [
   ]},
   { label: 'Intelligence', pages: [
     { href: '/dashboard', label: 'Operations dashboard', detail: 'Risk, claims and what-if analysis' },
-    { href: '/agents', label: 'Agent quorum', detail: 'Four independent specialist agents' },
+    { href: '/agents', label: 'Agent quorum', detail: 'Four live-source rule-based votes' },
     { href: '/agentic', label: 'Agentic AI', detail: 'Proactive scenario simulation' },
     { href: '/risk', label: 'Oracle & risk', detail: 'Weather and crop health signals' },
     { href: '/ml', label: 'ML model', detail: 'Risk predictions and explainability' },

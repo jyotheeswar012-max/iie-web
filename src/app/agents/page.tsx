@@ -18,7 +18,7 @@ interface OrchestrateResult {
   contract_state: ContractState; payout_amount: number|null;
   quorum: { weighted_confidence: number; threshold: number; met: boolean; yes: number; review: number; reject: number; rule: string; reason: string; };
   agents: AgentResult[];
-  oracle_snapshot: { ndvi: number; temp_c: number; rain_mm: number; soil: number; };
+  oracle_snapshot: { ndvi: number|null; temp_c: number|null; rain_mm: number|null; soil: number|null; };
   blockchain: { previous_state: string; new_state: string; valid: boolean; states: string[]; note: string; };
   ts: string;
 }
@@ -171,7 +171,7 @@ function QuorumMeter({ wc, met, hindi }: { wc: number; met: boolean; hindi: bool
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-end', marginBottom:10 }}>
         <div>
           <div style={{ fontSize:42, fontWeight:900, color:col, lineHeight:1, animation:'celebrate 0.5s ease' }}>{w}%</div>
-          <div style={{ fontSize:11, color:'#64748b', marginTop:2 }}>{hindi ? '\u092D\u093E\u0930\u093F\u0924 \u0935\u093F\u0936\u094D\u0935\u093E\u0938 \u2014 \u0938\u0940\u092E\u093E: 75%' : 'Weighted confidence — threshold: 75%'}</div>
+          <div style={{ fontSize:11, color:'#64748b', marginTop:2 }}>{hindi ? '\u092D\u093E\u0930\u093F\u0924 \u0935\u093F\u0936\u094D\u0935\u093E\u0938 \u2014 \u0938\u0940\u092E\u093E: 75%' : 'Affirmative vote share — threshold: 75%'}</div>
         </div>
         <div style={{ textAlign:'right' }}>
           <Badge label={met ? (hindi ? '\u2705 \u0915\u094B\u0930\u092E \u092A\u0942\u0930\u094D\u0923' : '\u2705 QUORUM MET') : (hindi ? '\u274C \u0915\u094B\u0930\u092E \u0928\u0939\u0940\u0902' : '\u274C QUORUM FAILED')} color={col} />
@@ -262,10 +262,10 @@ function FSMVisualiser({ active, hindi }: { active?: ContractState; hindi: boole
 // ─── Oracle snapshot ─────────────────────────────────────────────────────────
 function OracleSnapshot({ snap, hindi }: { snap: OrchestrateResult['oracle_snapshot']; hindi: boolean }) {
   const items = [
-    { label:hindi ? 'NDVI (\u0935\u0928\u0938\u094D\u092A\u0924\u093F)' : 'NDVI', value:snap.ndvi.toFixed(3), icon:'\u{1F331}', color: snap.ndvi < 0.28 ? '#f87171' : '#4ade80' },
-    { label:hindi ? '\u0924\u093E\u092A\u092E\u093E\u0928 \u00B0C' : 'Temp \u00B0C', value:`${snap.temp_c}\u00B0`, icon:'\u{1F321}', color: snap.temp_c > 45 ? '#f87171' : '#fbbf24' },
-    { label:hindi ? '\u0935\u0930\u094D\u0937\u093E mm' : 'Rain mm', value:`${snap.rain_mm}mm`, icon:'\u{1F327}', color: snap.rain_mm < 10 ? '#fb923c' : '#38bdf8' },
-    { label:hindi ? '\u092E\u093F\u091F\u094D\u091F\u0940 %' : 'Soil %', value:`${snap.soil}%`, icon:'\u{1F3DC}', color: snap.soil < 15 ? '#f87171' : '#a78bfa' },
+    { label:hindi ? 'NDVI (\u0935\u0928\u0938\u094D\u092A\u0924\u093F)' : 'NDVI', value:snap.ndvi?.toFixed(3)??'Unavailable', icon:'\u{1F331}', color: snap.ndvi!==null&&snap.ndvi < 0.28 ? '#f87171' : '#4ade80' },
+    { label:hindi ? '\u0924\u093E\u092A\u092E\u093E\u0928 \u00B0C' : 'Temp \u00B0C', value:snap.temp_c===null?'Unavailable':`${snap.temp_c}\u00B0`, icon:'\u{1F321}', color: snap.temp_c!==null&&snap.temp_c > 45 ? '#f87171' : '#fbbf24' },
+    { label:hindi ? '\u0935\u0930\u094D\u0937\u093E mm' : 'Rain mm', value:snap.rain_mm===null?'Unavailable':`${snap.rain_mm}mm`, icon:'\u{1F327}', color: snap.rain_mm!==null&&snap.rain_mm < 10 ? '#fb923c' : '#38bdf8' },
+    { label:hindi ? '\u092E\u093F\u091F\u094D\u091F\u0940 %' : 'Soil %', value:snap.soil===null?'Unavailable':`${snap.soil}%`, icon:'\u{1F3DC}', color: snap.soil!==null&&snap.soil < 15 ? '#f87171' : '#a78bfa' },
   ];
   return (
     <Card>
@@ -288,7 +288,7 @@ function WeatherPanel({ weather, hindi }: { weather: WeatherResult; hindi: boole
   const s = weather.summary;
   return (
     <Card>
-      <SectionTitle>{hindi ? `\u{1F326} ${weather.district} \u092E\u094C\u0938\u092E \u092A\u0942\u0930\u094D\u0935\u093E\u0928\u0941\u092E\u093E\u0928` : `\u{1F326} ${weather.district} \u2014 ${weather.period.days}-day Weather`}</SectionTitle>
+      <SectionTitle>{hindi ? `\u{1F326} ${weather.district} \u092E\u094C\u0938\u092E \u092A\u0942\u0930\u094D\u0935\u093E\u0928\u0941\u092E\u093E\u0928` : `\u{1F326} ${weather.district} \u2014 ${weather.period.days}-day illustrative weather scenario (not used in quorum)`}</SectionTitle>
       {/* ENSO badge */}
       <div style={{ display:'flex', gap:6, marginBottom:12, flexWrap:'wrap' }}>
         <Badge label={`ENSO: ${weather.enso.phase}`}   color='#a78bfa' />
@@ -448,7 +448,7 @@ export default function AgentsPage() {
           <p style={{ color:'#64748b', fontSize:12 }}>
             {hindi
               ? '3 \u0935\u093F\u0936\u0947\u0937\u091C\u094D\u091E \u090F\u091C\u0947\u0902\u091F \u0938\u094D\u0935\u0924\u0902\u0924\u094D\u0930 \u0930\u0942\u092A \u0938\u0947 \u0935\u093F\u0936\u094D\u0932\u0947\u0937\u0923 \u0915\u0930\u0924\u0947 \u0939\u0948\u0902 \u00B7 \u092D\u093E\u0930\u093F\u0924 \u092C\u0939\u0941\u092E\u0924 \u00B7 FRAUD_REVIEW \u0938\u094D\u0925\u093F\u0924\u093F \u00B7 \u0939\u093E\u0907\u092A\u0930\u0932\u0947\u091C\u0930 \u0924\u0948\u092F\u093E\u0930'
-              : '3 specialist agents analyse independently \u00B7 Weighted quorum voting \u00B7 FRAUD_REVIEW FSM state \u00B7 Hyperledger-ready'}
+              : 'Four rule-based agents evaluate live source readings \u00B7 Weighted quorum voting \u00B7 FRAUD_REVIEW FSM state \u00B7 Hyperledger-ready'}
           </p>
         </div>
 
@@ -512,7 +512,7 @@ export default function AgentsPage() {
           {/* Oracle + Quorum */}
           <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
             {result && <OracleSnapshot snap={result.oracle_snapshot} hindi={hindi} />}
-            {result && <QuorumMeter wc={result.quorum.weighted_confidence} met={result.quorum.met} hindi={hindi} />}
+            {result && <><QuorumMeter wc={result.quorum.weighted_confidence} met={result.quorum.met} hindi={hindi} /><p style={{fontSize:12,color:'#94a3b8'}}>{result.quorum.reason} · {result.quorum.rule}</p></>}
             {!result && loading && (
               <Card style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:160 }}>
                 <Spin /><span style={{ marginLeft:10, color:'#64748b' }}>{hindi ? '\u090F\u091C\u0947\u0902\u091F \u0935\u093F\u0936\u094D\u0932\u0947\u0937\u0923 \u0915\u0930 \u0930\u0939\u0947 \u0939\u0948\u0902\u2026' : 'Agents deliberating\u2026'}</span>
@@ -527,7 +527,7 @@ export default function AgentsPage() {
             <h2 style={{ fontSize:13, fontWeight:700, color:'#e2e8f0', marginBottom:12 }}>
               {hindi ? '\u{1F916} \u090F\u091C\u0947\u0902\u091F \u0935\u093F\u091A\u093E\u0930-\u0935\u093F\u092E\u0930\u094D\u0936 (\u0915\u094D\u0932\u093F\u0915 \u0915\u0930\u0915\u0947 \u0932\u0949\u0917 \u0926\u0947\u0916\u0947\u0902)' : '\u{1F916} Agent Deliberations \u2014 click any card to expand reasoning log'}
             </h2>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12 }} className="two-col">
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:12 }} className="two-col">
               {result.agents.map((a,i) => <AgentCard key={a.agent} a={a} delay={i*400} hindi={hindi} />)}
             </div>
           </div>

@@ -18,13 +18,14 @@ export function AgentBar({name,a,delay}:{name:string;a:Agent;delay:number}){
   const [open,setOpen]=useState(false);
   const yes=a.decision.includes('YES');
   useEffect(()=>{const t=setTimeout(()=>setWidth(a.confidence),delay);return()=>clearTimeout(t);},[a.confidence,delay]);
-  const col=yes?'#4ade80':'#f87171';
+  const missing=a.decision==='UNAVAILABLE';
+  const col=missing?'#fbbf24':yes?'#4ade80':'#f87171';
   return(
     <div role="button" tabIndex={0} aria-expanded={open} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setOpen(o=>!o);}}} onClick={()=>setOpen(o=>!o)}
       style={{background:yes?'#052e16':'#2d0a0a',border:`1px solid ${yes?'#166534':'#7f1d1d'}`,borderRadius:10,padding:'12px 14px',cursor:'pointer'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
-        <div style={{fontSize:11,fontWeight:700,color:col}}>{yes?'✅':'❌'} {name.replace(/_/g,' ')}</div>
-        <div style={{display:'flex',gap:6,alignItems:'center'}}><span style={{fontSize:10,color:'#64748b'}}>{a.weight}</span><span style={{fontWeight:800,fontSize:13,color:col}}>{a.confidence}%</span><span style={{fontSize:9,color:'#475569'}}>{open?'▲':'▼'}</span></div>
+        <div style={{fontSize:11,fontWeight:700,color:col}}>{missing?'Unavailable':yes?'YES':'NO'} · {name.replace(/_/g,' ')}</div>
+        <div style={{display:'flex',gap:6,alignItems:'center'}}><span style={{fontSize:10,color:'#64748b'}}>{a.weight}</span><span style={{fontWeight:800,fontSize:13,color:col}}>{missing?'—':yes?'YES':'NO'}</span><span style={{fontSize:9,color:'#475569'}}>{open?'▲':'▼'}</span></div>
       </div>
       <div style={{background:'#1e293b',borderRadius:4,height:7,overflow:'hidden'}}><div style={{width:`${width}%`,background:`linear-gradient(90deg,${col}66,${col})`,height:7,borderRadius:4,transition:'width 1.1s cubic-bezier(0.4,0,0.2,1)'}} /></div>
       {open&&(<div style={{marginTop:10,borderTop:'1px solid #1e293b',paddingTop:10}}>

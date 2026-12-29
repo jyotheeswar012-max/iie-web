@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, CloudRain, Thermometer, Sprout, ChevronDown } from 'lucide-react';
 import OracleBadge from '@/components/OracleBadge';
 import { useOracle } from '@/hooks/useOracle';
+import type { Snapshot } from '@/lib/liveOracles';
 
 type Lang = 'en' | 'hi';
 type TxStatus = 'SUCCESS' | 'PROCESSING' | 'FAILED';
@@ -457,6 +458,11 @@ export default function DashboardPage() {
   const [selected, setSelected]       = useState(DISTRICTS[0]);
   const [policyState, setPolicyState] = useState<PolicyState>('TRIGGERED');
   const [advanced, setAdvanced] = useState(false);
+  const [liveSnapshot,setLiveSnapshot]=useState<Snapshot|null>(null);
+  const [liveLoading,setLiveLoading]=useState(true);
+  const [liveFailed,setLiveFailed]=useState(false);
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{const controller=new AbortController();setLiveSnapshot(null);setLiveLoading(true);setLiveFailed(false);fetch('/api/oracle/live?district='+encodeURIComponent(selected.district),{signal:controller.signal,cache:'no-store'}).then(async r=>{if(!r.ok)throw new Error('Unable to fetch');return r.json();}).then(s=>{if(!controller.signal.aborted)setLiveSnapshot(s);}).catch(()=>{if(!controller.signal.aborted)setLiveFailed(true);}).finally(()=>{if(!controller.signal.aborted)setLiveLoading(false);});return()=>controller.abort();},[selected.district,refresh]);
 
   // Register service worker once
   useSW();
@@ -465,9 +471,7 @@ export default function DashboardPage() {
   const { source, cacheReason, loading } = useOracle(selected.district);
 
   const t = COPY[lang];
-  const riskLevel = selected.score >= 80 ? 'High' : selected.score >= 60 ? 'Elevated' : selected.score >= 40 ? 'Moderate' : 'Low';
-  const riskHindi = { High:'अधिक', Elevated:'बढ़ा हुआ', Moderate:'मध्यम', Low:'कम' }[riskLevel];
-  const eventHindi:Record<string,string> = { Drought:'सूखा', Heatwave:'हीटवेव', Flood:'बाढ़', Cyclone:'चक्रवात' };
+
 
   const theme = useMemo(() => ({
     bg:          dark ? '#091310'                : '#f8fafc',
@@ -503,7 +507,7 @@ export default function DashboardPage() {
 
         <section className="simple-risk-overview" style={{maxWidth:860,margin:'0 auto 22px'}}>
           <div className="simple-demo-header">
-            <div><h1>{lang==='hi'?'फसल का जोखिम':'Farm risks'}</h1><p style={{color:theme.sub}}>{lang==='hi'?'नमूना ज़िले में फसल की स्थिति देखें।':'Choose a district to see its sample crop and weather risks.'}</p></div>
+            <div><h1>{lang==='hi'?'फसल का जोखिम':'Farm risks'}</h1><p style={{color:theme.sub}}>{lang==='hi'?'नमूना ज़िले में फसल की स्थिति देखें।':'Choose a district to see the latest available weather and satellite readings.'}</p></div>
             <div style={{display:'flex',gap:7,flexWrap:'wrap',justifyContent:'flex-end'}}>
               <button className="chip-btn" onClick={()=>setDark(v=>!v)}>{dark?'☀ '+t.light:'☾ '+t.dark}</button>
               <button className="chip-btn" onClick={()=>setLang(v=>v==='en'?'hi':'en')}>{lang==='en'?t.hindi:t.english}</button>
@@ -515,19 +519,15 @@ export default function DashboardPage() {
               {DISTRICTS.map(d=><option key={d.district} value={d.district}>{d.district}, {d.state}</option>)}
             </select>
             <div className="simple-risk-result" aria-live="polite" style={{borderColor:theme.border}}>
-              <div><p style={{color:theme.sub,fontSize:13}}>{selected.district}, {selected.state}</p><h2 style={{fontSize:26,fontWeight:800,lineHeight:1.25,marginTop:5}}>{lang==='hi'?riskHindi+' जोखिम':riskLevel+' risk'}</h2><p style={{color:theme.sub,marginTop:4,fontSize:14}}>{lang==='hi'?eventHindi[selected.event]??selected.event:selected.event}</p></div>
-              <div className="simple-risk-score" style={{color:riskColor(selected.score)}}>{selected.score}<small>/100</small></div>
-              <div className="simple-risk-bar" style={{background:theme.border}}><div style={{width:selected.score+'%',background:riskColor(selected.score)}}/></div>
+              <div><p style={{color:theme.sub,fontSize:13}}>{selected.district}, {selected.state}</p><h2 style={{fontSize:24,fontWeight:800,marginTop:5}}>{liveLoading?'Fetching live readings…':liveFailed?'Sources unavailable':`${Object.values(liveSnapshot?.readings??{}).filter(r=>r.source==='live').length}/4 readings available`}</h2><p style={{color:theme.sub,marginTop:4,fontSize:14}}>District-level model and satellite data, not farm sensors.</p></div>
             </div>
-            <div className="simple-risk-values">
-              {([{icon:CloudRain,label:lang==='hi'?'बारिश':'Rainfall',value:selected.rainfall+' mm'},{icon:Thermometer,label:lang==='hi'?'तापमान':'Temperature',value:selected.temp+'°C'},{icon:Sprout,label:lang==='hi'?'मिट्टी की नमी':'Soil moisture',value:selected.soil+'%'}]).map(({icon:Icon,label,value})=>
-                <div key={label} style={{borderColor:theme.border,background:theme.panelStrong}}><Icon size={20}/><span style={{color:theme.sub}}>{label}</span><strong>{value}</strong></div>)}
-            </div>
-            <p style={{color:theme.sub,fontSize:12,marginTop:16}}>{lang==='hi'?'ये केवल उदाहरण हैं, वास्तविक मौसम चेतावनी नहीं।':'Example data, not a live weather warning or actual insurance decision.'}</p>
+            <div className="simple-risk-values">{([{key:'rainfall_mm',icon:CloudRain,label:'Rainfall'},{key:'temp_c',icon:Thermometer,label:'Temperature'},{key:'soil_moisture',icon:Sprout,label:'Soil moisture'},{key:'ndvi',icon:Sprout,label:'Vegetation (NDVI)'}] as const).map(({key,icon:Icon,label})=>{const r=liveSnapshot?.readings[key];return <div key={key} style={{borderColor:theme.border,background:theme.panelStrong}}><Icon size={20}/><span style={{color:theme.sub}}>{label}</span><strong>{liveLoading?'Checking…':r?.value!=null?`${r.value} ${r.unit}`:'Unavailable'}</strong>{r&&<small style={{color:theme.sub}}>{r.provider} · {r.observedAt??r.note} · <a href={r.url} target="_blank" rel="noreferrer">Source</a></small>}</div>;})}</div>
+            <p style={{color:theme.sub,fontSize:12,marginTop:16}}>Satellite composites may be weeks old. Missing or stale readings are never replaced with sample values. Not an official weather warning.</p>
+            <button className="chip-btn" disabled={liveLoading} onClick={()=>setRefresh(x=>x+1)}>Refresh readings</button>
             <Link href="/demo" className="iie-btn primary" style={{marginTop:18}}>{lang==='hi'?'दावे का नमूना देखें':'Try a sample claim'} <ArrowRight size={17}/></Link>
           </div>
           <button type="button" className="simple-risk-advanced" style={{background:theme.panel,borderColor:theme.border,color:theme.text}} aria-expanded={advanced} aria-controls="advanced-operations" onClick={()=>setAdvanced(v=>!v)}>
-            {advanced?(lang==='hi'?'तकनीकी विवरण छिपाएँ':'Hide technical dashboard'):(lang==='hi'?'तकनीकी विवरण देखें':'View technical dashboard')}<ChevronDown size={18} style={{transform:advanced?'rotate(180deg)':'none'}}/>
+            {advanced?(lang==='hi'?'तकनीकी विवरण छिपाएँ':'Hide technical dashboard'):(lang==='hi'?'तकनीकी विवरण देखें':'View illustrative technical dashboard')}<ChevronDown size={18} style={{transform:advanced?'rotate(180deg)':'none'}}/>
           </button>
         </section>
 

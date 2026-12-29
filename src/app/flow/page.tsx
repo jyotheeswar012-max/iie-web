@@ -53,49 +53,6 @@ const FARMERS = [
   { name: 'Mohan Singh',    vpa: 'mohansingh@sbi',    district: 'Puri',     crop: 'Paddy',  acreage: 5, peril: 'flood',    rainfall: 195, temp: 34 },
 ];
 
-// ─── OFFLINE SCRIPT (deterministic, no API calls) ───────────────────────────
-// All values are hardcoded to match a canonical "Ramesh Kumar / flood" run.
-// Update these if you change the live oracle defaults.
-const OFFLINE_SCRIPT = {
-  farmerIdx:    0,
-  policyId:     'SBI-IIE-38291',
-  enrollTs:     '2026-07-01T15:30:00.000Z',
-  oracle: {
-    triggered:           true,
-    weighted_confidence: 91,
-    quorum_met:          true,
-    contract_state:      'TRIGGERED',
-    payout_amount:       48200,
-    rainfall_mm:         210,
-    temp_c:              34,
-    ndvi:                0.312,
-    soil_moisture:       88,
-    event_type:          'flood',
-    margins:             { rainfall_excess: 60 },
-    agents: {
-      risk_monitor:  { decision: 'TRIGGER', confidence: 94 },
-      verifier:      { decision: 'TRIGGER', confidence: 91 },
-      policy_match:  { decision: 'TRIGGER', confidence: 88 },
-      executor:      { decision: 'TRIGGER', confidence: 92 },
-    },
-    oracle_inputs: {
-      rainfall_mm:   { value: 210, source: 'open-meteo.com / ECMWF IFS', unit: 'mm/24hr' },
-      temp_c:        { value: 34,  source: 'IMD district AWS',            unit: '°C'       },
-      ndvi:          { value: 0.312, source: 'MODIS MOD13Q1',             unit: 'index'    },
-      soil_moisture: { value: 88,  source: 'ICAR FLD sensor',             unit: '%'        },
-    },
-  },
-  imps: {
-    rrn:      '924819023741',
-    utr:      'SBIN192305723',
-    upiRef:   'YONO1751339076',
-    amount:   48200,
-    vpa:      'rameshkumar@sbi',
-    ts:       '2026-07-01T15:30:03.100Z',
-    auditRef: 'HLFC-92481902',
-  },
-};
-
 // ─── step types ─────────────────────────────────────────────────────────────
 type StepId = 'enroll' | 'oracle' | 'contract' | 'imps' | 'ledger';
 const STEPS: { id: StepId; label: string; icon: string }[] = [
@@ -107,7 +64,6 @@ const STEPS: { id: StepId; label: string; icon: string }[] = [
 ];
 
 type Phase = 'idle' | 'running' | 'done' | 'error';
-type Mode  = 'live' | 'offline';
 
 interface OracleResult {
   triggered: boolean;
@@ -115,10 +71,10 @@ interface OracleResult {
   quorum_met: boolean;
   contract_state: string;
   payout_amount: number | null;
-  rainfall_mm: number;
-  temp_c: number;
-  ndvi: number;
-  soil_moisture: number;
+  rainfall_mm: number|null;
+  temp_c: number|null;
+  ndvi: number|null;
+  soil_moisture: number|null;
   event_type: string;
   margins: Record<string, number>;
   agents: Record<string, { decision: string; confidence: number }>;
@@ -148,7 +104,6 @@ export default function FlowPage() {
   const [farmerIdx, setFarmerIdx] = useState(0);
   const [step, setStep]           = useState<StepId>('enroll');
   const [phase, setPhase]         = useState<Phase>('idle');
-  const [mode,  setMode]          = useState<Mode>('live');
   const [elapsed, setElapsed]     = useState(0);
   const [error, setError]         = useState<string | null>(null);
   const timerRef                  = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -177,88 +132,9 @@ export default function FlowPage() {
     setImpsRes(null); setLedger([]);
   }
 
-  // ─── OFFLINE RUN (zero network) ─────────────────────────────────────────
-  async function runOffline() {
-    reset();
-    setMode('offline');
-    setFarmerIdx(OFFLINE_SCRIPT.farmerIdx);
-    await new Promise(r => setTimeout(r, 60));
-    setPhase('running');
-    setElapsed(0);
-    const pid = OFFLINE_SCRIPT.policyId;
-    setPolicyId(pid);
-
-    // Step 1 — Enroll
-    setStep('enroll');
-    await new Promise(r => setTimeout(r, 900));
-    setEnrollTs(OFFLINE_SCRIPT.enrollTs);
-    await new Promise(r => setTimeout(r, 400));
-
-    // Step 2 — Oracle
-    setStep('oracle');
-    await new Promise(r => setTimeout(r, 1200));
-    setOracleRes(OFFLINE_SCRIPT.oracle as OracleResult);
-    await new Promise(r => setTimeout(r, 600));
-
-    // Step 3 — Contract
-    setStep('contract');
-    await new Promise(r => setTimeout(r, 1100));
-    await new Promise(r => setTimeout(r, 300));
-
-    // Step 4 — IMPS
-    setStep('imps');
-    await new Promise(r => setTimeout(r, 800));
-    setImpsRes(OFFLINE_SCRIPT.imps);
-    await new Promise(r => setTimeout(r, 700));
-
-    // Step 5 — Ledger
-    setStep('ledger');
-    const oracleResult = OFFLINE_SCRIPT.oracle;
-    const f = FARMERS[OFFLINE_SCRIPT.farmerIdx];
-    let prev = '0000000000000000000000000000000000000000000000000000000000000000';
-    const entries: LedgerEntry[] = [];
-    const events: Array<{ event: string; data: Record<string, unknown> }> = [
-      { event: 'POLICY_ENROLLED',
-        data:  { policy_id: pid, farmer: f.name, district: f.district,
-                 crop: f.crop, acreage: f.acreage, plan: 'Smart Shield',
-                 aadhaar_kyc: 'VERIFIED', digilocker_land: 'FETCHED',
-                 ts: OFFLINE_SCRIPT.enrollTs } },
-      { event: 'ORACLE_QUORUM_TRIGGERED',
-        data:  { policy_id: pid, peril: f.peril,
-                 rainfall_mm: oracleResult.rainfall_mm,
-                 ndvi: oracleResult.ndvi, temp_c: oracleResult.temp_c,
-                 weighted_confidence: oracleResult.weighted_confidence,
-                 quorum_met: true, agents_yes: 4 } },
-      { event: 'CONTRACT_STATE_TRIGGERED',
-        data:  { policy_id: pid, prev_state: 'ACTIVE', new_state: 'TRIGGERED',
-                 fabric_block: 19823998,
-                 polygon_tx: '0x' + sha256mock(pid).slice(0, 40),
-                 payout_amount: oracleResult.payout_amount } },
-      { event: 'IMPS_SETTLED',
-        data:  { policy_id: pid, rrn: OFFLINE_SCRIPT.imps.rrn,
-                 utr: OFFLINE_SCRIPT.imps.utr, upi_ref: OFFLINE_SCRIPT.imps.upiRef,
-                 amount: oracleResult.payout_amount,
-                 beneficiary_vpa: f.vpa, npci_member_id: 'SBIN0000001',
-                 settlement_bank: 'STATE BANK OF INDIA',
-                 channel: 'IMPS', ts: OFFLINE_SCRIPT.imps.ts } },
-    ];
-    const BASE_T = new Date(Date.now() - 3000);
-    for (let i = 0; i < events.length; i++) {
-      const ts      = new Date(BASE_T.getTime() + i * 800).toISOString();
-      const payload = JSON.stringify({ seq: i+1, event: events[i].event, ts, prev_hash: prev, ...events[i].data });
-      const hash    = sha256mock(payload);
-      entries.push({ seq: i+1, ts, event: events[i].event, hash, prev_hash: prev, data: events[i].data });
-      prev = hash;
-      setLedger(prev => [...prev, entries[i]]);
-      await new Promise(r => setTimeout(r, 380));
-    }
-    setPhase('done');
-  }
-
   // ─── LIVE RUN (calls real APIs) ─────────────────────────────────────────
   async function runPipeline() {
     reset();
-    setMode('live');
     await new Promise(r => setTimeout(r, 50));
     setPhase('running');
     setElapsed(0);
@@ -282,9 +158,6 @@ export default function FlowPage() {
           district:     farmer.district,
           crop:         farmer.crop,
           acreage:      farmer.acreage,
-          demo_mode:    true,
-          rainfall_actual_mm: farmer.rainfall,
-          temp_c:       farmer.temp,
         }),
       });
       if (!oRes.ok) throw new Error(`Oracle API ${oRes.status}`);
@@ -295,10 +168,10 @@ export default function FlowPage() {
         quorum_met:          od.agent_quorum?.quorum_met ?? false,
         contract_state:      od.contract_state ?? 'ACTIVE',
         payout_amount:       od.payout_amount ?? null,
-        rainfall_mm:         od.oracle_inputs?.rainfall_mm?.value ?? 0,
-        temp_c:              od.oracle_inputs?.temp_c?.value ?? 0,
-        ndvi:                od.oracle_inputs?.ndvi?.value ?? 0,
-        soil_moisture:       od.oracle_inputs?.soil_moisture?.value ?? 0,
+        rainfall_mm:         od.oracle_inputs?.rainfall_mm?.value ?? null,
+        temp_c:              od.oracle_inputs?.temp_c?.value ?? null,
+        ndvi:                od.oracle_inputs?.ndvi?.value ?? null,
+        soil_moisture:       od.oracle_inputs?.soil_moisture?.value ?? null,
         event_type:          od.event_type ?? farmer.peril,
         margins:             od.trigger_evaluation?.margins ?? {},
         agents:              od.agent_quorum?.agents ?? {},
@@ -410,65 +283,6 @@ export default function FlowPage() {
 
       <div style={{ maxWidth:780, margin:'0 auto' }}>
 
-        {/* ── Venue WiFi Banner (always visible at idle) ──────────────── */}
-        {phase === 'idle' && (
-          <div style={{
-            marginBottom: 20, borderRadius: 14, overflow: 'hidden',
-            border: `1.5px solid ${C.amber}44`,
-          }}>
-            <div style={{
-              padding: '12px 18px',
-              background: `linear-gradient(90deg,${C.amber}12,${C.panel})`,
-              borderBottom: `1px solid ${C.amber}33`,
-              display: 'flex', alignItems: 'center', gap: 10,
-            }}>
-              <span style={{ fontSize: 18 }}>📡</span>
-              <div>
-                <div style={{ fontWeight: 900, fontSize: 13, color: C.amber }}>
-                  Venue WiFi Backup — ready if you need it
-                </div>
-                <div style={{ fontSize: 11, color: C.sub, marginTop: 2 }}>
-                  Live mode calls real APIs (oracle + IMPS). Offline Demo Mode runs
-                  an identical flow with pre-recorded data — zero network required.
-                  Production systems carry both; we&rsquo;re showing you the same discipline here.
-                </div>
-              </div>
-            </div>
-            <div style={{
-              padding: '14px 18px',
-              background: C.panel,
-              display: 'flex', gap: 10, flexWrap: 'wrap',
-            }}>
-              <button
-                onClick={runPipeline}
-                style={{
-                  padding: '12px 24px', borderRadius: 12, cursor: 'pointer',
-                  border: `2px solid ${C.orange}`, background: `${C.orange}18`,
-                  color: C.orange, fontWeight: 900, fontSize: 14, letterSpacing: 0.5,
-                }}>
-                ▶ Run Live
-              </button>
-              <button
-                onClick={runOffline}
-                style={{
-                  padding: '12px 24px', borderRadius: 12, cursor: 'pointer',
-                  border: `2px solid ${C.amber}66`, background: `${C.amber}10`,
-                  color: C.amber, fontWeight: 800, fontSize: 14,
-                }}>
-                📼 Offline Demo Mode
-              </button>
-              <div style={{
-                padding: '10px 14px', borderRadius: 10,
-                background: `${C.blue}0d`, border: `1px solid ${C.blue}33`,
-                fontSize: 11, color: C.sub, alignSelf: 'center',
-              }}>
-                <span style={{ color: C.blue, fontWeight: 700 }}>Offline script: </span>
-                Ramesh Kumar · Khammam · flood · ₹48,200 · RRN 924819023741
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* ── Header ─────────────────────────────────────────────────── */}
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center',
           flexWrap:'wrap', gap:12, marginBottom:24 }}>
@@ -481,17 +295,10 @@ export default function FlowPage() {
               Enrollment → Oracle → Payout → Ledger
             </h1>
             <div style={{ color:C.sub, fontSize:13, marginTop:6 }}>
-              One tap. Watch money move. Every step is auditable.
+              Check live readings first. Enrollment and settlement are illustrative only.
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {mode === 'offline' && (isRunning || isDone) && (
-              <span style={{
-                padding: '5px 12px', borderRadius: 999,
-                background: `${C.amber}18`, border: `1px solid ${C.amber}55`,
-                color: C.amber, fontSize: 11, fontWeight: 800, letterSpacing: 1,
-              }}>📼 OFFLINE MODE</span>
-            )}
             {isRunning && (
               <div style={{ fontFamily:'monospace', fontSize:22, fontWeight:900,
                 color: elapsed > 200 ? C.amber : C.teal }}>
@@ -562,25 +369,13 @@ export default function FlowPage() {
                 letterSpacing:1 }}>
               {phase === 'idle' ? '▶  RUN LIVE' : phase === 'error' ? '↺  RETRY LIVE' : '↺  RUN LIVE AGAIN'}
             </button>
-            <button onClick={runOffline}
-              style={{ flex: 1, minWidth: 160, padding:'14px', borderRadius:14,
-                border:`2px solid ${C.amber}66`, background:`${C.amber}0d`,
-                color:C.amber, fontWeight:800, fontSize:15, cursor:'pointer' }}>
-              📼  OFFLINE DEMO
-            </button>
           </div>
         )}
 
         {phase === 'error' && error && (
           <div style={{ ...box(), borderColor: C.red, marginBottom:16 }}>
             <span style={{ color:C.red, fontWeight:700 }}>Error: </span>{error}
-            <div style={{ marginTop: 8, fontSize: 12, color: C.sub }}>
-              → Try <button onClick={runOffline}
-                style={{ background:'none', border:'none', color: C.amber,
-                  fontWeight:700, cursor:'pointer', fontSize:12, padding:0 }}>
-                Offline Demo Mode
-              </button> — identical output, no network required.
-            </div>
+            <p style={{fontSize:12}}>Retry when live sources are available. No simulated oracle fallback.</p>
           </div>
         )}
 
@@ -617,17 +412,17 @@ export default function FlowPage() {
             </div>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:14 }}>
               {([
-                { label:'Rainfall', val:`${oracleRes.rainfall_mm} mm/24hr`,
+                { label:'Rainfall', val:oracleRes.rainfall_mm===null?'Unavailable':`${oracleRes.rainfall_mm} mm/7 days`,
                   src: oracleRes.oracle_inputs.rainfall_mm?.source,
                   ok: FARMERS[farmerIdx].peril==='flood'||FARMERS[farmerIdx].peril==='cyclone'
-                      ? oracleRes.rainfall_mm > 150 : true },
-                { label:'Temperature', val:`${oracleRes.temp_c}°C`,
+                      ? oracleRes.rainfall_mm!==null&&oracleRes.rainfall_mm > 150 : true },
+                { label:'Temperature', val:oracleRes.temp_c===null?'Unavailable':`${oracleRes.temp_c}°C`,
                   src: oracleRes.oracle_inputs.temp_c?.source,
-                  ok: FARMERS[farmerIdx].peril==='heatwave' ? oracleRes.temp_c > 45 : true },
-                { label:'NDVI', val:oracleRes.ndvi.toFixed(3),
+                  ok: FARMERS[farmerIdx].peril==='heatwave' ? oracleRes.temp_c!==null&&oracleRes.temp_c > 45 : true },
+                { label:'NDVI', val:oracleRes.ndvi?.toFixed(3)??'Unavailable',
                   src: oracleRes.oracle_inputs.ndvi?.source,
-                  ok: FARMERS[farmerIdx].peril==='drought' ? oracleRes.ndvi < 0.30 : true },
-                { label:'Soil Moisture', val:`${oracleRes.soil_moisture}%`,
+                  ok: FARMERS[farmerIdx].peril==='drought' ? oracleRes.ndvi!==null&&oracleRes.ndvi < 0.30 : true },
+                { label:'Soil Moisture', val:oracleRes.soil_moisture===null?'Unavailable':`${oracleRes.soil_moisture}%`,
                   src: oracleRes.oracle_inputs.soil_moisture?.source,
                   ok: true },
               ] as {label:string;val:string;src:string;ok:boolean}[]).map(r => (
@@ -700,24 +495,20 @@ export default function FlowPage() {
                 <div>
                   <div style={{ fontSize:11, color:C.green, fontWeight:800,
                     textTransform:'uppercase', letterSpacing:2, marginBottom:4 }}>
-                    💸 IMPS Settlement Confirmed
+                    💸 Simulated IMPS settlement
                   </div>
                   <div style={{ fontSize:32, fontWeight:900, color:C.green }}>
                     {fmtINR(impsRes.amount)}
                   </div>
                   <div style={{ fontSize:13, color:'#86efac', marginTop:4 }}>
-                    Credited to {impsRes.vpa}
+                    Example recipient: {impsRes.vpa}
                   </div>
                 </div>
                 <div style={{ textAlign:'right' }}>
-                  <div style={{ fontSize:11, color:C.sub }}>Settlement time</div>
+                  <div style={{ fontSize:11, color:C.sub }}>Illustrative settlement time</div>
                   <div style={{ fontSize:20, fontWeight:900, color:C.teal, fontFamily:'monospace' }}>2.8s</div>
                   <div style={{ fontSize:10, color:C.sub, marginTop:2 }}>NPCI IMPS rails</div>
-                  {mode === 'offline' && (
-                    <div style={{ fontSize:9, color:C.amber, marginTop:4, fontWeight:700 }}>
-                      📼 pre-recorded
-                    </div>
-                  )}
+
                 </div>
               </div>
             </div>
@@ -751,7 +542,7 @@ export default function FlowPage() {
                       `Fabric  : ${impsRes.auditRef}`,
                       `Time    : ${fmtTs(impsRes.ts)}`,
                       `Status  : SUCCESS`,
-                      mode === 'offline' ? `Mode    : OFFLINE DEMO (pre-recorded)` : `Mode    : LIVE`,
+                      `Mode    : LIVE SOURCES (payment prototype)`,
                     ].join('\n');
                     navigator.clipboard.writeText(lines).catch(()=>{});
                   }}
@@ -848,7 +639,7 @@ export default function FlowPage() {
                 <div style={{ color:C.teal, fontSize:13, fontWeight:700 }}>
                   ✓ Chain valid — 4 entries, hash continuity verified
                 </div>
-                {mode === 'live' && (
+                {(
                   <a href="/api/audit/trail"
                     target="_blank"
                     style={{ color:C.teal, fontSize:12, textDecoration:'none',
@@ -865,10 +656,7 @@ export default function FlowPage() {
         {/* ── Footer ─────────────────────────────────────────────────── */}
         <div style={{ textAlign:'center', color:C.sub, fontSize:11,
           marginTop:24, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
-          {mode === 'offline'
-            ? '📼 Offline demo mode — pre-recorded canonical run · No live API calls'
-            : 'All flows are simulated · No live bank credentials · Oracle data from open-meteo.com'
-          }
+          Live weather and satellite sources · enrollment and payment are simulated · No bank credentials
            · IIE SBI GFF 2026
         </div>
       </div>
