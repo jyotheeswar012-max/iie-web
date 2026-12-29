@@ -1,45 +1,48 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { TopNav } from '@/components/TopNav';
+import { ExperienceFooter } from '@/components/ExperienceFooter';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://iie-web-yono.vercel.app'),
-  title: 'YONO-Oracle IIE | SBI Intelligent Insurance Engine',
+  title: 'AgroShield | Invisible Insurance Engine',
   description:
-    'India’s first fully autonomous parametric crop insurance engine. Oracle-verified, AI-quorum-governed, blockchain-audited, IMPS-settled in <3s.',
+    'Explore an academic prototype for autonomous parametric crop insurance, with oracle signals, AI quorum, tamper-evident receipts and simulated settlements.',
   keywords: [
     'YONO', 'SBI', 'crop insurance', 'parametric', 'blockchain', 'oracle',
     'IMPS', 'GFF2026', 'India Stack', 'gradient boosting', 'fraud detection',
   ],
   authors: [{ name: 'IIE Team' }],
   openGraph: {
-    title: 'YONO-Oracle IIE — Parametric Crop Insurance',
+    title: 'AgroShield IIE — Parametric Crop Insurance',
     description:
-      'Zero-form, instant payout crop insurance. AI quorum (GB v3.0) + 6-state FSM + blockchain + IMPS. Built for SBI Global Fintech Fest 2026.',
+      'An academic crop insurance prototype: oracle data, AI quorum, contract state and simulated settlement.',
     type: 'website',
-    siteName: 'YONO-Oracle IIE',
+    images: ['/images/agroshield-field.webp'],
+    siteName: 'AgroShield IIE',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'YONO-Oracle IIE | Parametric Crop Insurance',
-    description: 'Oracle · AI · Blockchain · IMPS — crop insurance claims in <3s',
+    title: 'AgroShield IIE | Parametric Crop Insurance',
+    description: 'Explore oracle data, AI claims and simulated settlements.',
   },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#030712',
+  themeColor: '#091310',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body style={{ margin:0, padding:0, background:'#030712', color:'#e6edf3', minHeight:'100vh' }}>
+      <body>
         <TopNav />
         <main id="main-content">
           {children}
         </main>
+        <ExperienceFooter />
       </body>
     </html>
   );

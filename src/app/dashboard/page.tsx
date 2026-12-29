@@ -39,7 +39,7 @@ const TXS: TxItem[] = [
 
 const COPY = {
   en: {
-    title: 'Operations Dashboard', subtitle: 'Live risk, contract state, audit chain, and IMPS settlements in one judge-ready screen.',
+    title: 'Operations Dashboard', subtitle: 'Explore simulated district risk, contract states, audit evidence and settlements.',
     dark: 'Dark', light: 'Light', hindi: 'हिंदी', english: 'English',
     riskMap: 'Risk map', stateMachine: 'State machine', auditTrail: 'SHA-256 audit timeline', transactions: 'IMPS transactions',
     kpi1: 'Districts monitored', kpi2: 'Triggered policies', kpi3: 'Settled today', kpi4: 'Avg settlement',
@@ -95,15 +95,15 @@ function Counter({ target, prefix = '', suffix = '', duration = 1600 }: { target
 
 // ── Hero Metrics ──────────────────────────────────────────────────────────────
 const HERO_METRICS = [
-  { label: 'Policies Enrolled',  target: 10000, prefix: '',   suffix: '',    color: '#F68B1F', icon: '📋' },
+  { label: 'Sample Policies Enrolled',  target: 10000, prefix: '',   suffix: '',    color: '#F68B1F', icon: '📋' },
   { label: 'Payouts Simulated',  target: 5,     prefix: '₹', suffix: ' Cr', color: '#3fb950', icon: '💸' },
-  { label: 'Auto-Approval Rate', target: 92,    prefix: '',   suffix: '%',   color: '#82b1ff', icon: '🤖' },
-  { label: 'Fraud Blocked',      target: 8,     prefix: '',   suffix: '%',   color: '#f85149', icon: '🛡️' },
+  { label: 'Sample Auto-Approval Rate', target: 92,    prefix: '',   suffix: '%',   color: '#82b1ff', icon: '🤖' },
+  { label: 'Sample Fraud Blocked',      target: 8,     prefix: '',   suffix: '%',   color: '#f85149', icon: '🛡️' },
 ];
 
 function HeroMetrics({ dark, border, panelStrong, sub, text }: { dark: boolean; border: string; panelStrong: string; sub: string; text: string }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 12, marginBottom: 18 }}>
+    <div className="hero-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 12, marginBottom: 18 }}>
       {HERO_METRICS.map((m) => (
         <div key={m.label} style={{ borderRadius: 20, border: `1px solid ${m.color}33`, background: dark ? `${m.color}08` : panelStrong, padding: '20px 18px', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: 10, right: 14, fontSize: 28, opacity: 0.15 }}>{m.icon}</div>
@@ -245,10 +245,10 @@ function SecurityAudit({ dark, border, panelStrong, sub, text }: { dark: boolean
   return (
     <div style={{ borderRadius: 20, border: `1px solid ${border}`, background: dark ? '#0d1117' : panelStrong, padding: 24, marginBottom: 18 }}>
       <h2 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 800, color: text }}>Security Audit</h2>
-      <p style={{ margin: '0 0 14px', fontSize: 12, color: sub }}>OWASP Top 10 compliance — all checks passing.</p>
+      <p style={{ margin: '0 0 14px', fontSize: 12, color: sub }}>Illustrative OWASP Top 10 design checklist — not a penetration test or formal compliance certification.</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 12, background: '#3fb95018', border: '1px solid #3fb95044', marginBottom: 14 }}>
         <span style={{ fontSize: 18 }}>✅</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: '#3fb950' }}>All 10 OWASP checks passing — 0 critical, 0 high, 0 medium findings</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: '#3fb950' }}>10 design considerations · independent security assessment still required</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {OWASP_CHECKS.map(c => (
@@ -257,7 +257,7 @@ function SecurityAudit({ dark, border, panelStrong, sub, text }: { dark: boolean
               style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
               <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#3fb95022', color: '#3fb950', fontFamily: 'monospace', flexShrink: 0 }}>{c.id}</span>
               <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: text }}>{c.name}</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#3fb950', background: '#3fb95018', padding: '2px 10px', borderRadius: 999 }}>PASS</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#3fb950', background: '#3fb95018', padding: '2px 10px', borderRadius: 999 }}>DESIGN</span>
               <span style={{ color: sub, fontSize: 12, marginLeft: 4 }}>{expandedOwasp === c.id ? '▲' : '▼'}</span>
             </button>
             {expandedOwasp === c.id && (
@@ -337,7 +337,7 @@ function ReasoningEngine({ district, dark, border, panelStrong, sub, text }: {
           <div style={{ fontSize: 12, color: sub, marginTop: 2 }}>Weighted risk score: <b style={{ color: text }}>{r.score}/100</b></div>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="dash-split" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div style={{ borderRadius: 16, border: `1px solid ${border}`, background: dark ? '#0d1117' : '#f8fafc', padding: 18 }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: '#F68B1F', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 14 }}>🛰️ Raw Oracle Data Points</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -407,7 +407,7 @@ function WhatIfSlider({ district, dark, border, panelStrong, sub, text }: {
         </div>
         <button onClick={reset} style={{ padding: '8px 18px', borderRadius: 12, border: '1px solid #f9731655', background: '#f9731610', color: '#f97316', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>↺ Reset</button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20 }}>
+      <div className="dash-split" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {SLIDERS.map(sl => {
             const displayVal = (sl as { display?: string }).display ?? `${sl.value}`;
@@ -417,7 +417,7 @@ function WhatIfSlider({ district, dark, border, panelStrong, sub, text }: {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 18 }}>{sl.icon}</span><span style={{ fontSize: 13, fontWeight: 800, color: text }}>{sl.label}</span></div>
                   <span style={{ fontFamily: 'monospace', fontSize: 20, fontWeight: 900, color: sl.color }}>{displayVal}{sl.unit}</span>
                 </div>
-                <input type="range" min={sl.min} max={sl.max} step={sl.step} value={sl.value} onChange={e => sl.set(Number(e.target.value))} style={{ width: '100%', accentColor: sl.color, height: 6, cursor: 'pointer' }} />
+                <input aria-label={sl.label} type="range" min={sl.min} max={sl.max} step={sl.step} value={sl.value} onChange={e => sl.set(Number(e.target.value))} style={{ width: '100%', accentColor: sl.color, height: 6, cursor: 'pointer' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
                   <span style={{ fontSize: 10, color: sub }}>{sl.note}</span>
                 </div>
@@ -464,12 +464,12 @@ export default function DashboardPage() {
   const t = COPY[lang];
 
   const theme = useMemo(() => ({
-    bg:          dark ? '#0F1E36'                : '#f8fafc',
-    panel:       dark ? 'rgba(27,42,74,0.80)'   : '#ffffff',
-    panelStrong: dark ? '#1B2A4A'               : '#ffffff',
+    bg:          dark ? '#091310'                : '#f8fafc',
+    panel:       dark ? '#13241a'   : '#ffffff',
+    panelStrong: dark ? '#192d21'               : '#ffffff',
     border:      dark ? 'rgba(245,247,250,0.10)': '#dbe4f0',
     text:        dark ? '#F5F7FA'               : '#0f172a',
-    sub:         dark ? '#8FA3C0'               : '#64748b',
+    sub:         dark ? '#a7b8ad'               : '#64748b',
     grid:        dark ? 'rgba(246,139,31,0.06)' : 'rgba(27,42,74,0.08)',
   }), [dark]);
 
@@ -489,13 +489,14 @@ export default function DashboardPage() {
         .table-wrap { overflow-x: auto; }
         .audit-line::before { content:''; position:absolute; left: 15px; top: 28px; bottom: -18px; width: 2px; background: ${theme.border}; }
         @media (max-width: 1024px) { .col-12, .col-8, .col-7, .col-6, .col-5, .col-4, .col-3 { grid-column: span 12 / span 12 !important; } }
-        @media (max-width: 640px)  { .hero-grid { grid-template-columns: repeat(2,1fr) !important; } }
+        @media (max-width: 720px) { .hero-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; } .dash-split{grid-template-columns:1fr!important;} .dash-grid .col-3{grid-column:span 6/span 6!important;} .district-selector{width:100%;} }
+        .district-selector { background: ${theme.panelStrong}; color:${theme.text}; border:1px solid ${theme.border}; border-radius:9px; padding:8px 10px; font-size:13px; }
       `}</style>
 
       <div style={{ maxWidth: 1400, margin: '0 auto', padding: '24px 16px 40px' }}>
 
         {/* ── Header ── */}
-        <div className="panel" style={{ padding: 24, marginBottom: 18, background: dark ? 'linear-gradient(135deg,#0F1E36,#1B2A4A,#1a3060)' : 'linear-gradient(135deg,#ffffff,#eef4ff)' }}>
+        <div className="panel" style={{ padding: 24, marginBottom: 18, background: dark ? 'linear-gradient(135deg,#182b1e,#264132,#152b20)' : 'linear-gradient(135deg,#ffffff,#eef4ff)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontSize: 12, color: '#F68B1F', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>YONO-Oracle IIE</div>
@@ -535,9 +536,11 @@ export default function DashboardPage() {
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{t.riskMap}</h2>
                 <div style={{ marginTop: 4, fontSize: 12, color: theme.sub }}>Click a district → Reasoning Engine + What-If Simulator update ↓</div>
               </div>
-              <div style={{ fontSize: 12, color: theme.sub }}>{selected.district}, {selected.state} · {selected.score}/100</div>
+              <select className="district-selector" aria-label="Select district" value={selected.district} onChange={e=>setSelected(DISTRICTS.find(d=>d.district===e.target.value)??DISTRICTS[0])}>
+                {DISTRICTS.map(d=><option key={d.district} value={d.district}>{d.district} · risk {d.score}/100</option>)}
+              </select>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(280px,1fr)', gap: 16 }}>
+            <div className="dash-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.35fr) minmax(0,1fr)', gap: 16 }}>
               <div style={{ borderRadius: 18, border: `1px solid ${theme.border}`, background: theme.panelStrong, padding: 10 }}>
                 <svg viewBox="0 0 520 360" width="100%" height="100%">
                   <defs>
@@ -556,7 +559,7 @@ export default function DashboardPage() {
                     const color = riskColor(d.score);
                     const active = selected.district === d.district;
                     return (
-                      <g key={d.district} onClick={() => setSelected(d)} style={{ cursor: 'pointer' }}>
+                      <g key={d.district} tabIndex={0} role="button" aria-label={d.district+' risk '+d.score} aria-pressed={active} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(d);}}} onClick={() => setSelected(d)} style={{ cursor: 'pointer' }}>
                         <circle cx={d.x} cy={d.y} r={r+7} fill={`${color}22`} />
                         <circle cx={d.x} cy={d.y} r={r} fill={color} stroke={active ? '#F68B1F' : `${color}aa`} strokeWidth={active ? 3 : 1.5} />
                         <text x={d.x+12} y={d.y-10} fill={theme.text} fontSize="11" fontWeight="700">{d.district}</text>

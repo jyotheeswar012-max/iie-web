@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import OfflineBoot from './OfflineBoot';
+import { CloudSun, ScanSearch, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import {
   CROPS, PLANS, EVENTS, DISTRICTS, EV_COL, EV_ICO, ORC_ICO, STATE_COL,
   DIST_DEFAULTS, SRC_COL, SRC_LABEL, HI, PAGE_CSS,
@@ -138,25 +139,34 @@ export default function DemoPage(){
 
   const STEPS=[{id:'enroll' as Step,icon:'📋',label:hindi?HI.enroll:'1. Enroll'},{id:'verify' as Step,icon:'🛰️',label:hindi?'2. '+HI.oracle:'2. Oracle'},{id:'execute' as Step,icon:'⚡',label:hindi?'3. '+HI.execute:'3. Execute'},{id:'audit' as Step,icon:'🔗',label:hindi?'4. '+HI.audit:'4. Audit'},{id:'ml' as Step,icon:'🤖',label:hindi?'5. '+HI.ml:'5. ML'}];
   const ORDER:Step[]=['enroll','verify','execute','audit','ml'];
-  const done=(id:Step)=>ORDER.indexOf(id)<ORDER.indexOf(step);
+  const completed:Record<Step,boolean>={enroll:!!policy,verify:!!verify,execute:!!execute,audit:!!audit,ml:!!ml};
+  const available:Record<Step,boolean>={enroll:true,verify:!!policy,execute:!!verify,audit:!!execute,ml:!!audit};
+  const done=(id:Step)=>completed[id];
+  const finished=ORDER.filter(id=>completed[id]).length;
   const inp=(extra?:React.CSSProperties):React.CSSProperties=>({width:'100%',border:'1px solid #1e293b',borderRadius:8,padding:'8px 11px',fontSize:13,background:'#030712',color:'#e2e8f0',transition:'border-color 0.2s',...extra});
   const fsmCurrent:CState|undefined=execute?.current_state??(execute?.success?'EXECUTED':verify?.contract_state??undefined);
   const btnPrimary=(loading:boolean):React.CSSProperties=>({background:loading?'#1e293b':'linear-gradient(135deg,#065f46,#047857)',color:loading?'#475569':'#d1fae5',border:'none',borderRadius:10,padding:'11px 26px',fontSize:13,fontWeight:700,display:'flex',alignItems:'center',gap:8,boxShadow:loading?'none':'0 4px 16px #065f4666'});
 
   return(
-    <div style={{minHeight:'100vh',background:'#030712',fontFamily:"'Inter',system-ui,sans-serif",color:'#e2e8f0'}}>
+    <div style={{minHeight:'100vh',background:'#091310',fontFamily:"'Inter',system-ui,sans-serif",color:'#e2e8f0'}}>
       <style>{PAGE_CSS}</style>
-      <Suspense fallback={null}><OfflineBoot onOffline={doRamesh} /></Suspense>
+      <Suspense fallback={null}><OfflineBoot onOffline={doRamesh} onPath={setForceState} /></Suspense>
       {showModal&&execute&&<ClaimModal exec={execute} onClose={()=>setShowModal(false)} hindi={hindi} />}
 
+      <div className="iie-demo-heading">
+        <div><h1>{hindi?'बीमा दावा सिम्युलेटर':'Claim simulator'}</h1><p>{hindi?'केवल नमूना डेटा · कोई वास्तविक भुगतान नहीं':'Explore the insurance engine with fictional data. No actual claim or bank transfer.'}</p></div>
+        <div className="iie-progress-pill"><CheckCircle2 size={16}/>{finished} of 5 stages completed</div>
+      </div>
+      <div className="iie-demo-progress" role="progressbar" aria-label="Claim journey progress" aria-valuemin={0} aria-valuemax={5} aria-valuenow={finished}><div style={{width:finished*20+'%'}}/></div>
+
       {/* Nav */}
-      <div style={{background:'#0d1117',borderBottom:'1px solid #1e293b',padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:6,position:'sticky',top:0,zIndex:50}}>
+      <div className="iie-demo-nav" style={{background:'#0d1117',borderBottom:'1px solid #1e293b',padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:6,position:'sticky',top:0,zIndex:50}}>
         <div style={{display:'flex',overflowX:'auto',scrollbarWidth:'none'}}>
           {STEPS.map((s,i)=>{
             const active=step===s.id;const d=done(s.id);
             return(<div key={s.id} style={{display:'flex',alignItems:'center'}}>
-              <button onClick={()=>d?setStep(s.id):undefined} disabled={loading||(!d&&!active)} aria-current={active?'step':undefined}
-                style={{display:'flex',alignItems:'center',gap:5,padding:'13px 14px',whiteSpace:'nowrap',background:'transparent',border:'none',borderBottom:active?'2px solid #34d399':d?'2px solid #4ade80':'2px solid transparent',color:active?'#34d399':d?'#4ade80':'#475569',cursor:d?'pointer':active?'default':'not-allowed',fontSize:12,fontWeight:active?700:500,fontFamily:'inherit'}}>
+              <button onClick={()=>available[s.id]?setStep(s.id):undefined} disabled={loading||!available[s.id]} aria-current={active?'step':undefined}
+                style={{display:'flex',alignItems:'center',gap:5,padding:'13px 14px',whiteSpace:'nowrap',background:'transparent',border:'none',borderBottom:active?'2px solid #34d399':d?'2px solid #4ade80':'2px solid transparent',color:active?'#34d399':d?'#4ade80':'#475569',cursor:available[s.id]?'pointer':'not-allowed',fontSize:12,fontWeight:active?700:500,fontFamily:'inherit'}}>
                 <span style={{fontSize:13}}>{d?'✅':s.icon}</span>{s.label}
               </button>
               {i<STEPS.length-1&&<span style={{color:'#1e293b',fontSize:12}}>›</span>}
@@ -172,10 +182,10 @@ export default function DemoPage(){
       </div>
 
       {/* Banner */}
-      <div style={{background:'linear-gradient(135deg,#064e3b,#0c4a6e)',borderBottom:'1px solid #065f46',padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
+      <div className="iie-demo-banner" style={{background:'linear-gradient(135deg,#1c412c,#163b30)',borderBottom:'1px solid #065f46',padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
         <div>
           <div style={{color:'#d1fae5',fontWeight:800,fontSize:14}}>{hindi?'⚡ एक क्लिक डेमो — रमेश कुमार, बाड़मेर':'⚡ One-click Demo — Enroll Ramesh Kumar in Barmer'}</div>
-          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Fixed demo scenario: enrollment → oracle quorum → simulated settlement.'}</div>
+          <div style={{color:'#6ee7b7',fontSize:11,marginTop:2}}>{hindi?'नामांकन → ओरेकल → FSM पथ → ML पैनल':'Sample enrollment → oracle quorum → selected contract outcome.'}</div>
         </div>
         <button onClick={doRamesh} disabled={loading}
           style={{background:loading?'#374151':'#ecfdf5',color:loading?'#9ca3af':'#065f46',border:'none',borderRadius:10,padding:'10px 22px',fontSize:13,fontWeight:800,display:'flex',alignItems:'center',gap:8,boxShadow:'0 4px 20px #00000066',flexShrink:0}}>
@@ -183,9 +193,16 @@ export default function DemoPage(){
         </button>
       </div>
 
-      <div style={{maxWidth:1100,margin:'0 auto',padding:'20px 14px'}}>
+      <div className="iie-demo-steps" style={{maxWidth:1150,margin:'0 auto',padding:'20px 14px'}}>
         {error&&<div className="fi" role="alert" style={{background:'#2d0a0a',border:'1px solid #7f1d1d',borderRadius:10,padding:'10px 14px',color:'#fca5a5',marginBottom:14,fontSize:12}}>⚠️ {error}</div>}
 
+        {step==='enroll'&&<div className="iie-demo-presets" aria-label="Choose a claim scenario">
+          {([{value:'',title:'Drought relief',desc:'Standard simulated settlement',icon:CloudSun},{value:'FRAUD_REVIEW',title:'Fraud review',desc:'Hold claim for investigation',icon:ScanSearch},{value:'REJECTED',title:'Rejected claim',desc:'No simulated settlement',icon:ShieldCheck}] as const).map(({value,title,desc,icon:Icon})=>(
+            <button type="button" key={title} disabled={loading} aria-pressed={forceState===value} onClick={()=>setForceState(value)}>
+              <Icon size={22}/><strong>{title}</strong><span>{desc}</span>
+            </button>
+          ))}
+        </div>}
         {/* STEP 1 */}
         {step==='enroll'&&(
           <div className="fi">
@@ -195,16 +212,16 @@ export default function DemoPage(){
               <Card>
                 <h2 style={{fontSize:13,fontWeight:700,marginBottom:12,color:'#e2e8f0'}}>{hindi?'किसान विवरण':'Farmer Details'}</h2>
                 {([['name',hindi?'किसान का नाम':'Farmer Name','text'],['aadhaar_last4',hindi?'आधार के अंतिम 4':'Aadhaar Last 4','text'],['district',hindi?'जिला':'District','text'],['state',hindi?'राज्य':'State','text'],['acreage',hindi?'एकड़':'Acreage (acres)','number']] as [keyof typeof form,string,string][]).map(([k,l,t])=>(
-                  <div key={k} style={{marginBottom:10}}><Label>{l}</Label><input value={form[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} type={t} style={inp()} /></div>
+                  <div key={k} style={{marginBottom:10}}><Label>{l}</Label><input aria-label={l} value={form[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} type={t} style={inp()} /></div>
                 ))}
               </Card>
               <Card>
                 <h2 style={{fontSize:13,fontWeight:700,marginBottom:12,color:'#e2e8f0'}}>{hindi?'फसल और योजना':'Crop & Plan'}</h2>
-                <div style={{marginBottom:10}}><Label>{hindi?'फसल':'Crop'}</Label><select value={form.crop} onChange={e=>setForm(f=>({...f,crop:e.target.value}))} style={inp()}>{CROPS.map(c=><option key={c}>{c}</option>)}</select></div>
-                <div style={{marginBottom:10}}><Label>{hindi?'बीमा योजना':'Insurance Plan'}</Label><select value={form.plan} onChange={e=>setForm(f=>({...f,plan:e.target.value}))} style={inp()}>{PLANS.map(p=><option key={p}>{p}</option>)}</select></div>
+                <div style={{marginBottom:10}}><Label>{hindi?'फसल':'Crop'}</Label><select aria-label={hindi?'फसल':'Crop'} value={form.crop} onChange={e=>setForm(f=>({...f,crop:e.target.value}))} style={inp()}>{CROPS.map(c=><option key={c}>{c}</option>)}</select></div>
+                <div style={{marginBottom:10}}><Label>{hindi?'बीमा योजना':'Insurance Plan'}</Label><select aria-label={hindi?'बीमा योजना':'Insurance Plan'} value={form.plan} onChange={e=>setForm(f=>({...f,plan:e.target.value}))} style={inp()}>{PLANS.map(p=><option key={p}>{p}</option>)}</select></div>
                 <div style={{marginBottom:14}}>
                   <Label>Demo State Path</Label>
-                  <select value={forceState} onChange={e=>setForceState(e.target.value as ForceState)} style={inp()}>
+                  <select aria-label="Demo state path" value={forceState} onChange={e=>setForceState(e.target.value as ForceState)} style={inp()}>
                     <option value=''>Normal EXECUTED path</option>
                     <option value='FRAUD_REVIEW'>Force FRAUD_REVIEW</option>
                     <option value='REJECTED'>Force REJECTED</option>
@@ -357,6 +374,10 @@ export default function DemoPage(){
         {/* STEP 4 */}
         {step==='audit'&&(
           <div className="fi">
+            {execute&&<div role="status" className="iie-outcome" data-state={execute.current_state}>
+              <div><strong>{execute.current_state==='FRAUD_REVIEW'?'Claim held for review':execute.current_state==='REJECTED'?'Claim rejected':execute.current_state==='EXECUTED'?'Simulated claim approved':'Claim not settled'}</strong><p>{execute.current_state==='EXECUTED'?'Simulated settlement: ₹'+execute.payout_inr.toLocaleString('en-IN'):'No payment was issued for this outcome.'}</p></div>
+              <span>{execute.current_state??'PENDING'}</span>
+            </div>}
             <h1 style={{fontSize:20,fontWeight:800,marginBottom:3,color:'#f1f5f9'}}>{hindi?'🔗 SHA-256 ऑडिट शृंखला':'🔗 Step 4 — Tamper-Evident Audit Chain'}</h1>
             <p style={{color:'#64748b',fontSize:12,marginBottom:16}}>{hindi?'प्रत्येक प्रविष्टि पिछले SHA-256 हैश से जुड़ी':'SHA-256 receipt for this simulated claim; no persistent blockchain or bank transaction.'}</p>
             {audit&&(

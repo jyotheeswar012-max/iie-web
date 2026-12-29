@@ -10,7 +10,7 @@ export function Dot({s}:{s:CState}){
   const c=STATE_COL[s]??'#94a3b8';
   return(<span style={{display:'inline-flex',alignItems:'center',gap:5}}><span style={{width:8,height:8,borderRadius:'50%',background:c,boxShadow:`0 0 7px ${c}`,display:'inline-block',animation:s==='TRIGGERED'||s==='FRAUD_REVIEW'?'pulse 1s infinite':undefined}} /><b style={{color:c,fontSize:12}}>{s}</b></span>);
 }
-export function Card({children,style,className}:{children:React.ReactNode;style?:React.CSSProperties;className?:string}){return <div className={className} style={{background:'#0f172a',border:'1px solid #1e293b',borderRadius:14,padding:'18px 20px',...style}}>{children}</div>;}
+export function Card({children,style,className}:{children:React.ReactNode;style?:React.CSSProperties;className?:string}){return <div className={className} style={{background:'#101f19',border:'1px solid #304438',borderRadius:14,padding:'18px 20px',...style}}>{children}</div>;}
 export function Label({children}:{children:React.ReactNode}){return <div style={{fontSize:10,color:'#64748b',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:3}}>{children}</div>;}
 
 export function AgentBar({name,a,delay}:{name:string;a:Agent;delay:number}){
@@ -20,7 +20,7 @@ export function AgentBar({name,a,delay}:{name:string;a:Agent;delay:number}){
   useEffect(()=>{const t=setTimeout(()=>setWidth(a.confidence),delay);return()=>clearTimeout(t);},[a.confidence,delay]);
   const col=yes?'#4ade80':'#f87171';
   return(
-    <div role="button" tabIndex={0} aria-expanded={open} onKeyDown={e=>{if(e.key==='Enter')setOpen(o=>!o);}} onClick={()=>setOpen(o=>!o)}
+    <div role="button" tabIndex={0} aria-expanded={open} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setOpen(o=>!o);}}} onClick={()=>setOpen(o=>!o)}
       style={{background:yes?'#052e16':'#2d0a0a',border:`1px solid ${yes?'#166534':'#7f1d1d'}`,borderRadius:10,padding:'12px 14px',cursor:'pointer'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
         <div style={{fontSize:11,fontWeight:700,color:col}}>{yes?'✅':'❌'} {name.replace(/_/g,' ')}</div>

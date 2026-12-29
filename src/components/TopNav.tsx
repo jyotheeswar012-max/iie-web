@@ -1,50 +1,109 @@
 'use client';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ArrowRight, Search, Menu, X, Sprout, ChevronDown, LayoutDashboard, Play, ShieldCheck, Satellite, BookOpen, ChartNoAxesCombined } from 'lucide-react';
 
-const LINKS = [
-  { href:'/',            label:'Home' },
-  { href:'/demo',        label:'Demo' },
-  { href:'/agents',      label:'Agents' },
-  { href:'/dashboard',   label:'Dashboard' },
-  { href:'/risk',        label:'Oracle' },
-  { href:'/payouts',     label:'Payouts' },
-  { href:'/blockchain',  label:'Audit' },
-  { href:'/impact',      label:'Impact' },
+export const PAGE_GROUPS = [
+  { label: 'Experience', pages: [
+    { href: '/demo', label: 'Claim simulator', detail: 'Run a five-stage claim journey' },
+    { href: '/judge', label: 'Judge mode', detail: 'Guided presentation and scorecard' },
+    { href: '/enroll', label: 'Farmer enrollment', detail: 'Explore policy onboarding' },
+    { href: '/yono', label: 'YONO experience', detail: 'Mobile banking prototype' },
+    { href: '/story', label: 'Farmer stories', detail: 'The human impact of crop insurance' },
+    { href: '/flow', label: 'Claim flow', detail: 'Follow the transaction lifecycle' },
+  ]},
+  { label: 'Intelligence', pages: [
+    { href: '/dashboard', label: 'Operations dashboard', detail: 'Risk, claims and what-if analysis' },
+    { href: '/agents', label: 'Agent quorum', detail: 'Four independent specialist agents' },
+    { href: '/agentic', label: 'Agentic AI', detail: 'Proactive scenario simulation' },
+    { href: '/risk', label: 'Oracle & risk', detail: 'Weather and crop health signals' },
+    { href: '/ml', label: 'ML model', detail: 'Risk predictions and explainability' },
+    { href: '/multimodal', label: 'Multimodal AI', detail: 'Combine evidence sources' },
+    { href: '/fraud-guard', label: 'Fraud guard', detail: 'Investigate questionable claims' },
+  ]},
+  { label: 'Infrastructure', pages: [
+    { href: '/payouts', label: 'Payouts', detail: 'Simulated settlements and receipts' },
+    { href: '/blockchain', label: 'Audit ledger', detail: 'Tamper-evident audit receipts' },
+    { href: '/architecture', label: 'Architecture', detail: 'System and integration design' },
+    { href: '/sbi-apis', label: 'SBI API center', detail: 'Prototype banking integrations' },
+    { href: '/india-stack', label: 'India Stack', detail: 'Identity and compliance' },
+    { href: '/regulatory', label: 'Regulatory', detail: 'Regulatory considerations' },
+    { href: '/readiness', label: 'Production readiness', detail: 'Implementation checklist' },
+    { href: '/scalability', label: 'Scalability', detail: 'Scaling the insurance engine' },
+  ]},
+  { label: 'Project & impact', pages: [
+    { href: '/impact', label: 'Impact metrics', detail: 'Projected outcomes and comparisons' },
+    { href: '/business', label: 'Business model', detail: 'Economics of the prototype' },
+    { href: '/sbi-pl', label: 'SBI P&L', detail: 'Scenario-based financial model' },
+    { href: '/sustainability', label: 'Sustainability', detail: 'Agriculture and climate resilience' },
+    { href: '/pitch', label: 'Pitch', detail: 'The problem, solution and opportunity' },
+    { href: '/deck', label: 'Presentation deck', detail: 'Project presentation' },
+    { href: '/team', label: 'Team', detail: 'Meet the people behind IIE' },
+  ]},
+];
+
+const NAV = [
+  {href:'/demo',label:'Simulator',icon:Play},
+  {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},
+  {href:'/agents',label:'AI agents',icon:Satellite},
+  {href:'/blockchain',label:'Audit',icon:ShieldCheck},
+  {href:'/impact',label:'Impact',icon:ChartNoAxesCombined},
 ];
 
 export function TopNav({ version }: { version?: string }) {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const filtered = PAGE_GROUPS.map(group => ({
+    ...group, pages: group.pages.filter(page => (page.label + ' ' + page.detail + ' ' + page.href).toLowerCase().includes(query.toLowerCase().trim()))
+  })).filter(group => group.pages.length);
+  const close = () => { setOpen(false); setQuery(''); };
+
+  useEffect(() => { setOpen(false); setQuery(''); }, [path]);
+  useEffect(() => {
+    if (open) searchRef.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && open) { setOpen(false); menuRef.current?.focus(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(v => !v); }
+    };
+    const outside = (e: PointerEvent) => { if (navRef.current && !navRef.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', outside);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', outside); };
+  }, [open]);
+
   return (
-    <nav style={{ background:'#0d1117', borderBottom:'1px solid #1e293b', position:'sticky', top:0, zIndex:60,
-      display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 16px', flexWrap:'wrap', gap:4 }}>
-      {/* Logo */}
-      <Link href="/" style={{ display:'flex', alignItems:'center', gap:8, textDecoration:'none', padding:'10px 0', flexShrink:0 }}>
-        <span style={{ fontSize:18 }}>🌾</span>
-        <span style={{ fontSize:13, fontWeight:900, color:'#e2e8f0' }}>IIE</span>
-        {version && <span style={{ fontSize:9, color:'#34d399', fontFamily:'monospace', background:'rgba(52,211,153,0.1)', border:'1px solid rgba(52,211,153,0.2)', borderRadius:5, padding:'1px 5px' }}>{version}</span>}
-      </Link>
-      {/* Links */}
-      <div style={{ display:'flex', overflowX:'auto', scrollbarWidth:'none', flex:1, justifyContent:'center' }}>
-        {LINKS.map(l => {
-          const active = path === l.href || (l.href !== '/' && path.startsWith(l.href));
-          return (
-            <Link key={l.href} href={l.href}
-              style={{ padding:'12px 11px', fontSize:11.5, fontWeight: active ? 700 : 500,
-                color: active ? '#34d399' : '#64748b',
-                borderBottom: active ? '2px solid #34d399' : '2px solid transparent',
-                textDecoration:'none', whiteSpace:'nowrap', transition:'color 0.15s' }}>
-              {l.label}
-            </Link>
-          );
-        })}
+    <nav className="iie-nav" ref={navRef} aria-label="Main navigation">
+      <a href="#main-content" className="iie-skip">Skip to content</a>
+      <div className="iie-nav-inner">
+        <Link href="/" className="iie-brand" aria-label="AgroShield IIE home">
+          <span className="iie-mark"><Sprout size={22} strokeWidth={1.9}/></span>
+          <span><strong>AgroShield<span className="iie-brand-accent">.</span></strong><small>Invisible Insurance Engine</small></span>
+        </Link>
+        <div className="iie-nav-links">
+          {NAV.map(({href,label,icon:Icon}) => <Link href={href} key={href} aria-current={path===href?'page':undefined} className={path===href?'active':''}><Icon size={15}/>{label}</Link>)}
+        </div>
+        <div className="iie-nav-actions">
+          {version && <span className="iie-version">{version}</span>}
+          <button ref={menuRef} className="iie-explore-btn" onClick={() => {setOpen(v=>!v); setQuery('');}} aria-expanded={open} aria-controls="iie-page-directory"><Menu size={18} className="iie-mobile-menu"/><Search size={16} className="iie-desktop-search"/><span>Explore</span><ChevronDown size={14}/></button>
+          <Link href="/judge" className="iie-nav-cta">Judge mode <ArrowUpRight size={15}/></Link>
+        </div>
       </div>
-      {/* CTA */}
-      <Link href="/demo"
-        style={{ fontSize:11, fontWeight:700, color:'#030712', background:'linear-gradient(135deg,#64ffda,#3fb950)',
-          borderRadius:8, padding:'6px 14px', textDecoration:'none', flexShrink:0 }}>
-        ⚡ Demo
-      </Link>
+      {open && <div className="iie-directory" id="iie-page-directory">
+        <div className="iie-directory-top">
+          <label className="iie-search"><Search size={19}/><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search pages, tools or features…" aria-label="Search all pages"/></label>
+          <button className="iie-close" aria-label="Close page directory" onClick={()=>{close(); menuRef.current?.focus();}}><X size={20}/></button>
+        </div>
+        <div className="iie-directory-groups">
+          {filtered.length ? filtered.map(group => <section key={group.label}><h2>{group.label}</h2>{group.pages.map(page=><Link key={page.href} href={page.href} onClick={close} aria-current={path===page.href?'page':undefined}><span><strong>{page.label}</strong><small>{page.detail}</small></span><ArrowRight size={14}/></Link>)}</section>) : <p className="iie-empty">No pages match “{query}”. Try risk, claim or audit.</p>}
+        </div>
+        <div className="iie-directory-foot"><BookOpen size={15}/> All 28 modules available from here. <kbd>Esc</kbd> to close.</div>
+      </div>}
     </nav>
   );
 }
