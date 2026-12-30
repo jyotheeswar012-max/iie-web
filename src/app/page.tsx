@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, ArrowUpRight, MapPin, ShieldCheck, CloudRain, ScanLine, Fingerprint, Layers3, Satellite, Sprout } from 'lucide-react';
 import { FieldPulse } from '@/components/FieldPulse';
+import { LIVE_DISTRICTS } from '@/lib/liveOracles';
 
 export default function HomePage(){return <div className="ag-v6-home">
   <section className="v6-hero">
@@ -25,7 +26,7 @@ export default function HomePage(){return <div className="ag-v6-home">
     <div className="v6-feature-layout">
       <Link href="/dashboard" className="v6-feature v6-feature-map">
         <div className="v6-feature-img satellite-img"/><div className="v6-map-reticle" aria-hidden="true"><span/><span/><span/><span/><i/></div>
-        <div className="v6-feature-top"><span><MapPin size={15}/> Explore 9 districts</span><span className="v6-feature-arrow"><ArrowUpRight size={22}/></span></div>
+        <div className="v6-feature-top"><span><MapPin size={15}/> Explore {Object.keys(LIVE_DISTRICTS).length} districts</span><span className="v6-feature-arrow"><ArrowUpRight size={22}/></span></div>
         <div className="v6-feature-content"><small>Illustrative aerial view</small><h3>Know the land.</h3><p>Explore live conditions and satellite vegetation data.</p></div>
       </Link>
       <div className="v6-feature-side">
