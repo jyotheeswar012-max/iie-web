@@ -3,6 +3,12 @@ export const LIVE_DISTRICTS: Record<string,{lat:number;lon:number;state:string}>
   Barmer:{lat:25.75,lon:71.39,state:'Rajasthan'}, Jodhpur:{lat:26.29,lon:73.02,state:'Rajasthan'},
   Latur:{lat:18.40,lon:76.58,state:'Maharashtra'}, Nashik:{lat:19.99,lon:73.79,state:'Maharashtra'},
   Warangal:{lat:17.97,lon:79.59,state:'Telangana'}, Khammam:{lat:17.24,lon:80.15,state:'Telangana'},
+  // Telangana Statistical Year Book 2015, district HQ reference points.
+  Nalgonda:{lat:17.065,lon:79.271,state:'Telangana'}, Karimnagar:{lat:18.439,lon:79.127,state:'Telangana'},
+  Nizamabad:{lat:18.674,lon:78.096,state:'Telangana'}, Mahabubnagar:{lat:16.748,lon:77.991,state:'Telangana'},
+  // Ministry of Earth Sciences, weather-station locations (LS 5419, 05 Apr 2023).
+  Anantapur:{lat:14.607,lon:77.6441,state:'Andhra Pradesh'}, Tirupati:{lat:13.7079,lon:79.5954,state:'Andhra Pradesh'},
+  Kurnool:{lat:15.7619,lon:78.0363,state:'Andhra Pradesh'}, Visakhapatnam:{lat:17.721,lon:83.329,state:'Andhra Pradesh'},
   Adilabad:{lat:19.67,lon:78.53,state:'Telangana'}, Puri:{lat:19.81,lon:85.83,state:'Odisha'},
   Ludhiana:{lat:30.90,lon:75.85,state:'Punjab'},
 };

@@ -1,0 +1,11 @@
+const base=process.env.AGROSHIELD_URL||'https://iie-web-yono.vercel.app';
+const get=async path=>{const r=await fetch(base+path,{signal:AbortSignal.timeout(40000)});if(!r.ok)throw Error(path+' HTTP '+r.status);return r.json();};
+const h=await get('/api/health');
+if(h.status!=='ok'||h.realSettlement!==false)throw Error('Unexpected app health');
+console.log('Application reachable. Signing configured:',h.receiptSigning);
+const s=await get('/api/oracle/live?district=Warangal');
+const keys=['rainfall_mm','temp_c','soil_moisture','ndvi'];
+if(!keys.every(k=>s.readings?.[k]&&(s.readings[k].source==='live'&&Number.isFinite(s.readings[k].value)||s.readings[k].source==='unavailable'&&s.readings[k].value===null)))throw Error('Invalid observation schema');
+const available=keys.filter(k=>s.readings[k].source==='live');
+console.log('Available observations:',available.join(', '),available.length+'/4','snapshot',s.fetchedAt);
+if(available.length<4)throw Error('Application healthy; upstream measurements degraded or unavailable.');
