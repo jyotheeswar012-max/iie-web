@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">AgroShield — From environmental signals to explainable screening.</title>
+  <desc id="desc">Forest-green and cream title graphic with four labeled environmental signals arranged around an evidence shield. Conceptual diagram, not weather data.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#102c25"/><stop offset="1" stop-color="#163c31"/></linearGradient>
+    <clipPath id="clip"><rect width="1200" height="300" rx="18"/></clipPath>
+  </defs>
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <g clip-path="url(#clip)" fill="none" stroke="#9abb86" stroke-opacity=".14" stroke-width="1.2">
+    <path d="M730 -15C780 90 893 15 990 95s170 70 235 27M710 15C760 120 873 45 970 125s170 70 255 27M690 45C740 150 853 75 950 155s170 70 275 27M670 75C720 180 833 105 930 185s170 70 295 27M650 105C700 210 813 135 910 215s170 70 315 27M630 135C680 240 793 165 890 245s170 70 335 27M610 165C660 270 773 195 870 275s170 70 355 27"/>
+  </g>
+  <g transform="translate(42 30)">
+    <rect width="34" height="34" rx="9" fill="#d3e6ab"/>
+    <path d="M17 7L27 11V19q-1 7-10 11Q8 26 7 19v-8z" fill="none" stroke="#183a2e" stroke-width="1.8"/>
+    <path d="M12 20q1-9 11-8-1 8-10 9m3-2 5-4" fill="none" stroke="#183a2e" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="48" y="22" font-family="Arial, sans-serif" font-size="17" letter-spacing="2.7" font-weight="700" fill="#c7d4bd">AGROSHIELD / IIE</text>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#fff5db" font-size="48">
+    <text x="42" y="125">Evidence from the land.</text>
+    <text x="42" y="181">Clarity in the decision.</text>
+  </g>
+  <path d="M42 200H105" stroke="#d3e6ab" stroke-width="3" stroke-linecap="round"/>
+  <text x="42" y="232" fill="#e1e9d4" font-size="18" font-family="Arial, sans-serif">Environmental evidence for crop-insurance research.</text>
+  <text x="42" y="260" fill="#d3e6ab" font-size="13" letter-spacing="1.4" font-family="Arial, sans-serif" font-weight="700">DISTRICT SIGNALS  /  TRANSPARENT RULES  /  RECEIPTS</text>
+  <g transform="translate(735 25)" font-family="Arial, sans-serif">
+    <text x="215" y="17" text-anchor="middle" fill="#d3e6ab" font-size="12" font-weight="700" letter-spacing="1.8">FOUR SIGNALS. ONE SCREENING RECORD.</text>
+    <g stroke="#9fbf94" stroke-width="1.5" stroke-dasharray="4 5" fill="none">
+      <path d="M150 74L215 129 280 74M150 187L215 129 280 187"/>
+    </g>
+    <g fill="#26493c" stroke="#6c957e">
+      <rect x="0" y="43" width="150" height="62" rx="9"/>
+      <rect x="280" y="43" width="150" height="62" rx="9"/>
+      <rect x="0" y="156" width="150" height="62" rx="9"/>
+      <rect x="280" y="156" width="150" height="62" rx="9"/>
+    </g>
+    <g stroke="#d3e6ab" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 52q-9 11-9 17a9 9 0 0 0 18 0Q32 63 23 52z"/>
+      <path d="M302 56v14a7 7 0 1 0 10 0V56a5 5 0 0 0-10 0zm5 6v13"/>
+      <path d="M13 172h22m-22 7h22m-19 7h15"/>
+      <path d="M299 189q-5-18 20-20 0 20-19 20m0 0 13-13"/>
+    </g>
+    <g font-size="14" font-weight="700" fill="#fff5db"><text x="44" y="79">Rainfall</text><text x="324" y="79">Temperature</text><text x="44" y="192">Soil moisture</text><text x="324" y="192">NDVI</text></g>
+    <path d="M215 80L257 95V126q-1 36-42 54-41-18-42-54V95z" fill="#d3e6ab" stroke="#f4f4d8" stroke-width="1.3"/>
+    <path d="M194 125l14 14 29-32" stroke="#183a2e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="215" y="247" text-anchor="middle" font-size="12" fill="#c7d4bd" letter-spacing="1.1">CONCEPTUAL EVIDENCE MODEL</text>
+  </g>
+</svg>
